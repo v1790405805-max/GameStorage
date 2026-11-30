@@ -32,31 +32,22 @@ public class CardUI : MonoBehaviour,
     [Tooltip("卡牌上用于展示主卡面/立绘插图的 Image 组件")]
     public Image cardArtworkImage;
 
-    [Header("卡牌类型视觉配置")]
-    [Tooltip("单个主变色组件（保留以兼容已绑定的旧引用）")]
-    public Image cardTypeImage;
+    [Header("卡牌类型展示")]
+    [Tooltip("显示当前卡牌类型图标的 Image 组件")]
+    public Image CardType_Icon;
+    [Tooltip("显示当前卡牌类型名称的文本组件")]
+    public TextMeshProUGUI CardType_Discribe;
 
-    [Tooltip("所有需要随卡牌类型改变颜色的 Image 列表（如：边框、Cost底图、文字区域底图等）")]
-    public Image[] cardTypeImages;
-
-    [Tooltip("可选：需要随类型改变颜色的 TextMeshPro 文本列表（如卡名、费用数字等）")]
-    public TextMeshProUGUI[] cardTypeTexts;
-
-    [Tooltip("变色时是否保留各个组件自身的透明度（Alpha），强烈推荐勾选！可让半透明底板保持通透")]
-    public bool preserveAlpha = true;
-
-    [Tooltip("攻击卡颜色 (默认暗红)")]
-    public Color attackColor = new Color(0.9f, 0.35f, 0.35f, 1f);
-    [Tooltip("技能卡颜色 (默认冷蓝)")]
-    public Color skillColor = new Color(0.35f, 0.65f, 0.95f, 1f);
-    [Tooltip("位移卡颜色 (默认青绿)")]
-    public Color movementColor = new Color(0.35f, 0.9f, 0.65f, 1f);
-    [Tooltip("特殊卡颜色 (默认星辰紫)")]
-    public Color specialColor = new Color(0.7f, 0.45f, 0.95f, 1f);
-    [Tooltip("能力卡颜色 (默认金黄)")]
-    public Color abilityColor = new Color(0.95f, 0.75f, 0.3f, 1f);
-    [Tooltip("默认/未识别类型颜色")]
-    public Color defaultTypeColor = Color.white;
+    [Tooltip("攻击卡类型图标")]
+    public Sprite attackTypeSprite;
+    [Tooltip("技能卡类型图标")]
+    public Sprite skillTypeSprite;
+    [Tooltip("位移卡类型图标")]
+    public Sprite movementTypeSprite;
+    [Tooltip("特殊卡类型图标")]
+    public Sprite specialTypeSprite;
+    [Tooltip("能力卡类型图标")]
+    public Sprite abilityTypeSprite;
 
     [Header("视觉交互组件")]
     [Tooltip("拖入卡牌的边框高亮物体上的 Image 组件")]
@@ -181,7 +172,7 @@ public class CardUI : MonoBehaviour,
 
         if (data != null)
         {
-            UpdateCardTypeColor(data.type);
+            UpdateCardTypeDisplay(data.type);
         }
 
         isCounterCardUsable = EvaluateCounterCardCondition();
@@ -191,6 +182,41 @@ public class CardUI : MonoBehaviour,
         {
             AnimateCardScale(GetBaseDisplayScale(), Ease.OutCubic);
         }
+    }
+
+    private void UpdateCardTypeDisplay(CardType type)
+    {
+        if (CardType_Discribe != null)
+        {
+            CardType_Discribe.text = type.ToString().ToUpperInvariant();
+        }
+
+        if (CardType_Icon == null)
+        {
+            return;
+        }
+
+        Sprite typeSprite = null;
+        switch (type)
+        {
+            case CardType.Attack:
+                typeSprite = attackTypeSprite;
+                break;
+            case CardType.Skill:
+                typeSprite = skillTypeSprite;
+                break;
+            case CardType.Movement:
+                typeSprite = movementTypeSprite;
+                break;
+            case CardType.Special:
+                typeSprite = specialTypeSprite;
+                break;
+            case CardType.Ability:
+                typeSprite = abilityTypeSprite;
+                break;
+        }
+
+        CardType_Icon.sprite = typeSprite;
     }
 
     private void Update()
@@ -222,76 +248,6 @@ public class CardUI : MonoBehaviour,
         originalLocalPos = pos;
         originalLocalRot = rot;
         hasCustomHomeTransform = true; // 锁定基准坐标，避免被 Start() 的瞬时飞行坐标冲掉
-    }
-
-    /// <summary>
-    /// 获取对应卡牌类型的代表色
-    /// </summary>
-    public Color GetCardTypeColor(CardType type)
-    {
-        switch (type)
-        {
-            case CardType.Attack: return attackColor;
-            case CardType.Skill: return skillColor;
-            case CardType.Movement: return movementColor;
-            case CardType.Special: return specialColor;
-            case CardType.Ability: return abilityColor;
-            default: return defaultTypeColor;
-        }
-    }
-
-    /// <summary>
-    /// 批量更新卡面多个 Image 和 TextMeshPro 组件的颜色
-    /// </summary>
-    private void UpdateCardTypeColor(CardType type)
-    {
-        Color targetColor = GetCardTypeColor(type);
-
-        // 1. 兼容原有的单个 cardTypeImage 槽位
-        ApplyColorToImage(cardTypeImage, targetColor);
-
-        // 2. 批量更新多张 Image（如边框、费用底座、文字区域底板等）
-        if (cardTypeImages != null)
-        {
-            for (int i = 0; i < cardTypeImages.Length; i++)
-            {
-                ApplyColorToImage(cardTypeImages[i], targetColor);
-            }
-        }
-
-        // 3. 可选：更新跟随类型的文本（如需要卡名也变成对应颜色）
-        if (cardTypeTexts != null)
-        {
-            for (int i = 0; i < cardTypeTexts.Length; i++)
-            {
-                TextMeshProUGUI txt = cardTypeTexts[i];
-                if (txt == null) continue;
-
-                if (preserveAlpha)
-                {
-                    txt.color = new Color(targetColor.r, targetColor.g, targetColor.b, txt.color.a);
-                }
-                else
-                {
-                    txt.color = targetColor;
-                }
-            }
-        }
-    }
-
-    private void ApplyColorToImage(Image img, Color targetColor)
-    {
-        if (img == null) return;
-
-        if (preserveAlpha)
-        {
-            // 保持原本配置的 Alpha 透明度，防止半透明底板变成纯不透明死色
-            img.color = new Color(targetColor.r, targetColor.g, targetColor.b, img.color.a);
-        }
-        else
-        {
-            img.color = targetColor;
-        }
     }
 
     // --- 1. 鼠标悬停阅牌效果 ---
