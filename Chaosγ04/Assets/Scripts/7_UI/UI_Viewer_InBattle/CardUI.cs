@@ -16,7 +16,7 @@ public class CardUI : MonoBehaviour,
     [Header("状态配置")]
     [Tooltip("是否仅用于展示（勾选后无法打出，也不触发费用高亮和位移）")]
     public bool isDisplayOnly = false;
-    [Tooltip("是否处于选牌模式：悬停使用 selectingHoverColor，并禁止拖拽出牌")]
+    [Tooltip("是否处于选牌模式：禁止拖拽出牌")]
     public bool isSelectingMode = false;
 
     [Header("区域引用配置")]
@@ -49,20 +49,23 @@ public class CardUI : MonoBehaviour,
     [Tooltip("能力卡类型图标")]
     public Sprite abilityTypeSprite;
 
-    [Header("视觉交互组件")]
-    [Tooltip("拖入卡牌的边框高亮物体上的 Image 组件")]
-    public Image highlightBorderImage;
-    [Tooltip("费用足够时的边框颜色 (默认绿色)")]
-    public Color affordableColor = new Color(0.2f, 1f, 0.2f, 1f);
-    [Tooltip("费用不足时的边框颜色 (默认红色)")]
-    public Color unaffordableColor = new Color(1f, 0.2f, 0.2f, 1f);
-    [Tooltip("回合结束选牌模式下的悬停边框颜色（独立于费用绿/红，默认金黄色）")]
-    public Color selectingHoverColor = new Color(1f, 0.85f, 0.2f, 1f);
-    [Tooltip("特殊条件满足时显示的 HDR 自发光描边颜色")]
+    [Header("卡牌描边对象")]
+    [Tooltip("卡框发光描边物体")]
+    public GameObject CardOutlineGlow;
+    [Tooltip("卡框基础描边物体")]
+    public GameObject CardOutlineBasic;
+    [Tooltip("描边透明度淡入淡出时长（秒）")]
+    [SerializeField, Min(0f)] private float outlineFadeDuration = 0.4f;
+    [Tooltip("抽牌阶段卡框描边淡入时长（秒）")]
+    [SerializeField, Min(0f)] private float drawOutlineFadeDuration = 0.4f;
+
+    [Header("特殊激活状态的颜色调节（如反击、连击等）")]
+    [Tooltip("发光描边在 Trigger 条件满足时使用的 HDR 颜色")]
     [ColorUsage(true, true)]
-    public Color triggerColor = new Color(2.2f, 1.6f, 0.2f, 1f);
-    [Tooltip("Trigger 外轮廓向卡牌外部扩展的像素距离")]
-    [SerializeField, Min(0f)] private float triggerOutlineWidth = 4f;
+    public Color TarggerColorGlow = new Color(2.2f, 1.6f, 0.2f, 1f);
+    [Tooltip("基础描边在 Trigger 条件满足时使用的 HDR 颜色")]
+    [ColorUsage(true, true)]
+    public Color TarggerColorBasic = new Color(2.2f, 1.6f, 0.2f, 1f);
     [Tooltip("反击阶段可用反击卡的基础放大倍率")]
     [SerializeField, Min(1f)] private float counterCardScaleMultiplier = 1.08f;
 
@@ -82,11 +85,22 @@ public class CardUI : MonoBehaviour,
     private bool isDragging = false;
     private bool hasShifted = false;
     private bool hasCustomHomeTransform = false; // 坐标保护锁
-    private bool isHoverHighlightRequested = false;
     private bool isTriggerConditionMet = false;
     private bool isCounterCardUsable = false;
-    private GameObject triggerOutlineRoot;
-    private Image[] triggerOutlineBars;
+    private Image cardOutlineGlowImage;
+    private Image cardOutlineBasicImage;
+    private Color cardOutlineGlowDefaultColor = Color.white;
+    private Color cardOutlineBasicDefaultColor = Color.white;
+    private float cardOutlineGlowTargetAlpha = -1f;
+    private float cardOutlineBasicTargetAlpha = -1f;
+    private Tweener cardOutlineGlowFadeTween;
+    private Tweener cardOutlineBasicFadeTween;
+    private bool outlineDefaultsCaptured = false;
+    private bool isOutlinePresentationEnabled = false;
+    private TurnState lastObservedTurnState = TurnState.Player;
+    private bool hasObservedTurnState = false;
+    private TurnPhase lastObservedTurnPhase = TurnPhase.None;
+    private bool hasObservedTurnPhase = false;
     private Tween cardScaleTween;
     private Camera uiCamera;
 
@@ -103,6 +117,8 @@ public class CardUI : MonoBehaviour,
         if (extraCanvas != null) Destroy(extraCanvas);
         GraphicRaycaster extraRaycaster = GetComponent<GraphicRaycaster>();
         if (extraRaycaster != null) Destroy(extraRaycaster);
+
+        CaptureOutlineDefaults();
     }
 
     private void Start()
@@ -134,16 +150,12 @@ public class CardUI : MonoBehaviour,
             }
         }
 
-        if (highlightBorderImage != null)
-        {
-            highlightBorderImage.gameObject.SetActive(false);
-        }
-
-        RefreshEdgeHighlight();
+        RefreshCardOutlines();
 
         if (CombatStatsManager.Instance != null)
         {
             CombatStatsManager.Instance.OnActionPointCountChanged += HandleActionPointCountChanged;
+            CombatStatsManager.Instance.OnStatsChanged += HandleCombatStatsChanged;
         }
 
         RefreshCostDisplay();
@@ -177,7 +189,7 @@ public class CardUI : MonoBehaviour,
 
         isCounterCardUsable = EvaluateCounterCardCondition();
         isTriggerConditionMet = EvaluateComboTriggerCondition() || isCounterCardUsable;
-        RefreshEdgeHighlight();
+        RefreshCardOutlines();
         if (animateScale)
         {
             AnimateCardScale(GetBaseDisplayScale(), Ease.OutCubic);
@@ -221,9 +233,34 @@ public class CardUI : MonoBehaviour,
 
     private void Update()
     {
+        TurnManager turnManager = TurnManager.Instance;
+        TurnState currentTurnState = turnManager != null
+            ? turnManager.CurrentTurn
+            : TurnState.Player;
+        bool turnStateChanged = !hasObservedTurnState ||
+            currentTurnState != lastObservedTurnState;
+        if (turnStateChanged)
+        {
+            hasObservedTurnState = true;
+            lastObservedTurnState = currentTurnState;
+        }
+
+        TurnPhase currentTurnPhase = turnManager != null
+            ? turnManager.CurrentPhase
+            : TurnPhase.None;
+        bool turnPhaseChanged = !hasObservedTurnPhase ||
+            currentTurnPhase != lastObservedTurnPhase;
+        if (turnPhaseChanged)
+        {
+            hasObservedTurnPhase = true;
+            lastObservedTurnPhase = currentTurnPhase;
+        }
+
         bool nextCounterCardUsable = EvaluateCounterCardCondition();
         bool nextTriggerState = EvaluateComboTriggerCondition() || nextCounterCardUsable;
-        if (nextTriggerState == isTriggerConditionMet &&
+        if (!turnStateChanged &&
+            !turnPhaseChanged &&
+            nextTriggerState == isTriggerConditionMet &&
             nextCounterCardUsable == isCounterCardUsable)
         {
             return;
@@ -232,7 +269,7 @@ public class CardUI : MonoBehaviour,
         isTriggerConditionMet = nextTriggerState;
         bool counterUsabilityChanged = nextCounterCardUsable != isCounterCardUsable;
         isCounterCardUsable = nextCounterCardUsable;
-        RefreshEdgeHighlight();
+        RefreshCardOutlines();
 
         if (counterUsabilityChanged)
         {
@@ -262,7 +299,6 @@ public class CardUI : MonoBehaviour,
             HandCardArcLayout.Instance.BringCardToFront(this);
         }
 
-        UpdateHighlightState(true);
         transform.DOKill();
 
         // 悬停时：轻微放大、回正旋转、向上平滑浮起 35 像素
@@ -281,7 +317,6 @@ public class CardUI : MonoBehaviour,
             HandCardArcLayout.Instance.RestoreCardOrder(this);
         }
 
-        UpdateHighlightState(false);
         transform.DOKill();
 
         // 移出鼠标平滑归位至弧线标准基准点
@@ -299,14 +334,20 @@ public class CardUI : MonoBehaviour,
         if (CardManager.Instance != null && CardManager.Instance.IsDealingCards)
             return;
 
-        bool isOutsidePlayerTurn =
-            TurnManager.Instance != null &&
-            TurnManager.Instance.CurrentTurn != TurnState.Player;
+        TurnManager turnManager = TurnManager.Instance;
+        bool canInteractByPhase =
+            turnManager == null ||
+            turnManager.IsPlayerActionPhase;
 
-        if (isOutsidePlayerTurn)
+        if (turnManager != null && !canInteractByPhase)
         {
             CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
-            if (counterTimeManager == null || !counterTimeManager.CanUseCard(currentCardData))
+            canInteractByPhase =
+                turnManager.IsCounterPhase &&
+                counterTimeManager != null &&
+                counterTimeManager.CanUseCard(currentCardData);
+
+            if (!canInteractByPhase)
             {
                 return;
             }
@@ -315,7 +356,7 @@ public class CardUI : MonoBehaviour,
         currentlySelectedCard = this;
         isDragging = true;
         hasShifted = false;
-        UpdateHighlightState(true);
+        RefreshCardOutlines();
 
         if (HandCardArcLayout.Instance != null)
         {
@@ -349,7 +390,7 @@ public class CardUI : MonoBehaviour,
         if (isDisplayOnly || !isDragging) return;
 
         isDragging = false;
-        RefreshEdgeHighlight();
+        RefreshCardOutlines();
         RectTransform targetArea = handAreaRect != null ? handAreaRect : rectTransform;
         bool isOutsideHandArea = !RectTransformUtility.RectangleContainsScreenPoint(
             targetArea,
@@ -389,7 +430,7 @@ public class CardUI : MonoBehaviour,
     {
         hasShifted = true;
         Vector3 targetPos = originalLocalPos + new Vector3(0, offsetY, 0);
-        UpdateHighlightState(true);
+        RefreshCardOutlines();
         transform.DOKill();
 
         transform.DOLocalMove(targetPos, tweenDuration).SetEase(Ease.OutBack);
@@ -405,6 +446,7 @@ public class CardUI : MonoBehaviour,
     private void CancelShift()
     {
         hasShifted = false;
+        RefreshCardOutlines();
         transform.DOKill();
 
         transform.DOLocalMove(originalLocalPos, tweenDuration).SetEase(Ease.OutCubic);
@@ -420,7 +462,7 @@ public class CardUI : MonoBehaviour,
     public void ResetToOriginalState()
     {
         hasShifted = false;
-        UpdateHighlightState(false);
+        RefreshCardOutlines();
         transform.DOKill();
 
         if (HandCardArcLayout.Instance != null)
@@ -438,138 +480,213 @@ public class CardUI : MonoBehaviour,
         }
     }
 
-    public void ClearHighlightForPlayedAnimation()
+    public void DisableCardOutlineForExitAnimation()
     {
-        UpdateHighlightState(false);
+        SetCardOutlinePresentationEnabled(false);
     }
 
-    private void UpdateHighlightState(bool active)
+    public void SetCardOutlinePresentationEnabled(bool enabled)
     {
-        isHoverHighlightRequested = active;
-        RefreshEdgeHighlight();
+        bool isEnteringPresentation =
+            enabled &&
+            !isOutlinePresentationEnabled &&
+            TurnManager.Instance != null &&
+            TurnManager.Instance.CurrentPhase == TurnPhase.Draw;
+
+        isOutlinePresentationEnabled = enabled;
+
+        if (isEnteringPresentation)
+        {
+            ResetOutlineAlphaForDrawFade(
+                cardOutlineGlowImage,
+                ref cardOutlineGlowFadeTween,
+                ref cardOutlineGlowTargetAlpha);
+            ResetOutlineAlphaForDrawFade(
+                cardOutlineBasicImage,
+                ref cardOutlineBasicFadeTween,
+                ref cardOutlineBasicTargetAlpha);
+        }
+
+        RefreshCardOutlines();
     }
 
-    private void RefreshEdgeHighlight()
+    private static void ResetOutlineAlphaForDrawFade(
+        Image outlineImage,
+        ref Tweener fadeTween,
+        ref float targetAlpha)
     {
-        RefreshTriggerOutline();
-
-        if (highlightBorderImage == null)
+        if (outlineImage == null)
         {
             return;
         }
 
-        if (isDisplayOnly || currentCardData == null)
-        {
-            highlightBorderImage.gameObject.SetActive(false);
-            return;
-        }
+        fadeTween?.Kill();
+        fadeTween = null;
+        targetAlpha = 0f;
 
-        if (!isHoverHighlightRequested || CombatStatsManager.Instance == null)
-        {
-            highlightBorderImage.gameObject.SetActive(false);
-            return;
-        }
-
-        if (isSelectingMode || isDragging || hasShifted)
-        {
-            highlightBorderImage.color = selectingHoverColor;
-        }
-        else
-        {
-            highlightBorderImage.color = CanUseCurrentCard() ? affordableColor : unaffordableColor;
-        }
-
-        highlightBorderImage.gameObject.SetActive(true);
+        Color color = outlineImage.color;
+        color.a = 0f;
+        outlineImage.color = color;
     }
 
-    private void RefreshTriggerOutline()
+    private void RefreshCardOutlines()
     {
-        EnsureTriggerOutline();
-        if (triggerOutlineRoot == null || triggerOutlineBars == null)
-        {
-            return;
-        }
+        CaptureOutlineDefaults();
 
-        foreach (Image outlineBar in triggerOutlineBars)
+        TurnManager turnManager = TurnManager.Instance;
+        bool canEvaluateOutline = isOutlinePresentationEnabled &&
+            !isDisplayOnly &&
+            currentCardData != null &&
+            turnManager != null;
+        bool showBaseOutline = false;
+        bool canUseCard = false;
+
+        if (canEvaluateOutline)
         {
-            if (outlineBar != null)
+            switch (turnManager.CurrentPhase)
             {
-                outlineBar.color = triggerColor;
+                case TurnPhase.Draw:
+                    showBaseOutline = turnManager.IsPlayerTurn;
+                    break;
+
+                case TurnPhase.PlayerAction:
+                    showBaseOutline = turnManager.IsPlayerTurn;
+                    canUseCard = showBaseOutline && CanUseCurrentCard();
+                    break;
+
+                case TurnPhase.Counter:
+                    showBaseOutline = currentCardData.isCounterCard;
+                    canUseCard =
+                        showBaseOutline && EvaluateCounterCardCondition();
+                    break;
             }
         }
 
-        triggerOutlineRoot.SetActive(
+        bool showTriggerColor = showBaseOutline &&
+            canUseCard &&
             isTriggerConditionMet &&
             !isDragging &&
-            !hasShifted);
+            !hasShifted;
+        float activeOutlineFadeDuration =
+            turnManager != null &&
+            turnManager.CurrentPhase == TurnPhase.Draw
+                ? drawOutlineFadeDuration
+                : outlineFadeDuration;
+
+        ApplyCardOutlineState(
+            CardOutlineGlow,
+            cardOutlineGlowImage,
+            cardOutlineGlowDefaultColor,
+            TarggerColorGlow,
+            showBaseOutline,
+            showTriggerColor,
+            activeOutlineFadeDuration,
+            ref cardOutlineGlowFadeTween,
+            ref cardOutlineGlowTargetAlpha);
+        ApplyCardOutlineState(
+            CardOutlineBasic,
+            cardOutlineBasicImage,
+            cardOutlineBasicDefaultColor,
+            TarggerColorBasic,
+            showBaseOutline,
+            showTriggerColor,
+            activeOutlineFadeDuration,
+            ref cardOutlineBasicFadeTween,
+            ref cardOutlineBasicTargetAlpha);
     }
 
-    private void EnsureTriggerOutline()
+    private void ApplyCardOutlineState(
+        GameObject outlineObject,
+        Image outlineImage,
+        Color defaultColor,
+        Color triggerColorValue,
+        bool visible,
+        bool useTriggerColor,
+        float fadeDuration,
+        ref Tweener fadeTween,
+        ref float targetAlpha)
     {
-        if (triggerOutlineRoot != null)
+        if (outlineImage == null)
         {
             return;
         }
 
-        triggerOutlineRoot = new GameObject("TriggerOutline", typeof(RectTransform));
-        RectTransform rootRect = triggerOutlineRoot.GetComponent<RectTransform>();
-        rootRect.SetParent(transform, false);
-        rootRect.SetAsFirstSibling();
-        rootRect.anchorMin = Vector2.zero;
-        rootRect.anchorMax = Vector2.one;
-        rootRect.offsetMin = Vector2.zero;
-        rootRect.offsetMax = Vector2.zero;
+        Color targetColor = useTriggerColor ? triggerColorValue : defaultColor;
+        float desiredAlpha = visible ? targetColor.a : 0f;
+        float currentAlpha = outlineImage.color.a;
 
-        triggerOutlineBars = new[]
+        if (visible && outlineObject != null && !outlineObject.activeSelf)
         {
-            CreateTriggerOutlineBar("Top", rootRect,
-                new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(0.5f, 1f), new Vector2(0f, triggerOutlineWidth),
-                new Vector2(triggerOutlineWidth * 2f, triggerOutlineWidth)),
-            CreateTriggerOutlineBar("Bottom", rootRect,
-                new Vector2(0f, 0f), new Vector2(1f, 0f),
-                new Vector2(0.5f, 0f), new Vector2(0f, -triggerOutlineWidth),
-                new Vector2(triggerOutlineWidth * 2f, triggerOutlineWidth)),
-            CreateTriggerOutlineBar("Left", rootRect,
-                new Vector2(0f, 0f), new Vector2(0f, 1f),
-                new Vector2(0f, 0.5f), new Vector2(-triggerOutlineWidth, 0f),
-                new Vector2(triggerOutlineWidth, triggerOutlineWidth * 2f)),
-            CreateTriggerOutlineBar("Right", rootRect,
-                new Vector2(1f, 0f), new Vector2(1f, 1f),
-                new Vector2(1f, 0.5f), new Vector2(triggerOutlineWidth, 0f),
-                new Vector2(triggerOutlineWidth, triggerOutlineWidth * 2f))
-        };
+            outlineObject.SetActive(true);
+            currentAlpha = 0f;
+        }
 
-        triggerOutlineRoot.SetActive(false);
+        outlineImage.color = new Color(
+            targetColor.r,
+            targetColor.g,
+            targetColor.b,
+            currentAlpha);
+
+        bool sameTarget = Mathf.Approximately(targetAlpha, desiredAlpha);
+        bool tweenActive = fadeTween != null && fadeTween.IsActive();
+        if (sameTarget && (tweenActive || Mathf.Approximately(currentAlpha, desiredAlpha)))
+        {
+            return;
+        }
+
+        fadeTween?.Kill();
+        fadeTween = null;
+        targetAlpha = desiredAlpha;
+
+        if (Mathf.Approximately(currentAlpha, desiredAlpha))
+        {
+            Color finalColor = outlineImage.color;
+            finalColor.a = desiredAlpha;
+            outlineImage.color = finalColor;
+            return;
+        }
+
+        fadeTween = DOTween.To(
+                () => outlineImage.color.a,
+                value =>
+                {
+                    Color color = outlineImage.color;
+                    color.a = value;
+                    outlineImage.color = color;
+                },
+                desiredAlpha,
+                fadeDuration)
+            .SetEase(Ease.OutCubic);
     }
 
-    private Image CreateTriggerOutlineBar(
-        string objectName,
-        RectTransform parent,
-        Vector2 anchorMin,
-        Vector2 anchorMax,
-        Vector2 pivot,
-        Vector2 anchoredPosition,
-        Vector2 sizeDelta)
+    private void CaptureOutlineDefaults()
     {
-        GameObject barObject = new GameObject(
-            objectName,
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image));
-        RectTransform barRect = barObject.GetComponent<RectTransform>();
-        barRect.SetParent(parent, false);
-        barRect.anchorMin = anchorMin;
-        barRect.anchorMax = anchorMax;
-        barRect.pivot = pivot;
-        barRect.anchoredPosition = anchoredPosition;
-        barRect.sizeDelta = sizeDelta;
+        if (outlineDefaultsCaptured)
+        {
+            return;
+        }
 
-        Image barImage = barObject.GetComponent<Image>();
-        barImage.raycastTarget = false;
-        barImage.maskable = false;
-        barImage.color = triggerColor;
-        return barImage;
+        if (CardOutlineGlow != null)
+        {
+            cardOutlineGlowImage = CardOutlineGlow.GetComponent<Image>();
+            if (cardOutlineGlowImage != null)
+            {
+                cardOutlineGlowDefaultColor = cardOutlineGlowImage.color;
+                cardOutlineGlowImage.raycastTarget = false;
+            }
+        }
+
+        if (CardOutlineBasic != null)
+        {
+            cardOutlineBasicImage = CardOutlineBasic.GetComponent<Image>();
+            if (cardOutlineBasicImage != null)
+            {
+                cardOutlineBasicDefaultColor = cardOutlineBasicImage.color;
+                cardOutlineBasicImage.raycastTarget = false;
+            }
+        }
+
+        outlineDefaultsCaptured = true;
     }
 
     private Vector3 GetBaseDisplayScale()
@@ -637,6 +754,24 @@ public class CardUI : MonoBehaviour,
         return CardEffectCore.CanPlayAll(currentCardData, target);
     }
 
+    private void HandleCombatStatsChanged()
+    {
+        RefreshCostDisplay();
+
+        bool nextCounterCardUsable = EvaluateCounterCardCondition();
+        bool nextTriggerState = EvaluateComboTriggerCondition() || nextCounterCardUsable;
+        bool counterUsabilityChanged = nextCounterCardUsable != isCounterCardUsable;
+
+        isTriggerConditionMet = nextTriggerState;
+        isCounterCardUsable = nextCounterCardUsable;
+        RefreshCardOutlines();
+
+        if (counterUsabilityChanged)
+        {
+            AnimateCardScale(GetBaseDisplayScale(), Ease.OutCubic);
+        }
+    }
+
     private void HandleActionPointCountChanged(int usedActionPointCount)
     {
         RefreshCostDisplay();
@@ -644,7 +779,7 @@ public class CardUI : MonoBehaviour,
         bool counterUsabilityChanged = nextCounterCardUsable != isCounterCardUsable;
         isCounterCardUsable = nextCounterCardUsable;
         isTriggerConditionMet = EvaluateComboTriggerCondition() || isCounterCardUsable;
-        RefreshEdgeHighlight();
+        RefreshCardOutlines();
 
         if (counterUsabilityChanged)
         {
@@ -668,9 +803,12 @@ public class CardUI : MonoBehaviour,
         if (CombatStatsManager.Instance != null)
         {
             CombatStatsManager.Instance.OnActionPointCountChanged -= HandleActionPointCountChanged;
+            CombatStatsManager.Instance.OnStatsChanged -= HandleCombatStatsChanged;
         }
 
         cardScaleTween?.Kill();
+        cardOutlineGlowFadeTween?.Kill();
+        cardOutlineBasicFadeTween?.Kill();
         transform.DOKill();
     }
 }

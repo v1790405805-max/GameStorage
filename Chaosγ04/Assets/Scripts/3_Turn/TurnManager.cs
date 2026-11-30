@@ -16,6 +16,16 @@ public enum TurnState
     Enemy
 }
 
+public enum TurnPhase
+{
+    None,
+    Draw,
+    PlayerAction,
+    EnemyAction,
+    Counter,
+    Discard
+}
+
 public class TurnManager : MonoBehaviour
 {
     public static TurnManager Instance { get; private set; }
@@ -23,6 +33,17 @@ public class TurnManager : MonoBehaviour
     [Header("回合状态配置")]
     [SerializeField] private TurnState currentTurn = TurnState.Player;
     public TurnState CurrentTurn => currentTurn;
+
+    [SerializeField] private TurnPhase currentPhase = TurnPhase.None;
+    public TurnPhase CurrentPhase => currentPhase;
+    public bool IsPlayerTurn => currentTurn == TurnState.Player;
+    public bool IsEnemyTurn => currentTurn == TurnState.Enemy;
+    public bool IsPlayerActionPhase =>
+        currentTurn == TurnState.Player &&
+        currentPhase == TurnPhase.PlayerAction;
+    public bool IsCounterPhase =>
+        currentTurn == TurnState.Enemy &&
+        currentPhase == TurnPhase.Counter;
 
     [Header("回合计数器")]
     [Tooltip("当前是第几个回合")]
@@ -38,6 +59,7 @@ public class TurnManager : MonoBehaviour
     [SerializeField] private List<MonsterActionManager> enemyBehaviours = new List<MonsterActionManager>();
 
     private Coroutine enemyTurnCoroutine;
+    private Coroutine drawPhaseWatcherCoroutine;
 
     private void Awake()
     {
@@ -72,6 +94,8 @@ public class TurnManager : MonoBehaviour
         }
         else
         {
+            currentTurn = TurnState.Player;
+
             if (CombatStatsManager.Instance != null)
             {
                 CombatStatsManager.Instance.InitializeCombatStats();
@@ -166,6 +190,7 @@ public class TurnManager : MonoBehaviour
 
         saveObj.hasSavedGame = false;
         currentTurn = TurnState.Player;
+        SetPhase(TurnPhase.PlayerAction);
         SetGroupState(playerBehaviours, true);
 
         if (saveObj.savedTurnStartSnapshot != null && SLManager.Instance != null)
@@ -178,19 +203,13 @@ public class TurnManager : MonoBehaviour
 
     public void OnEndRoundButtonPressed()
     {
-        if (CardManager.Instance != null && CardManager.Instance.IsDealingCards)
+        if (!IsPlayerActionPhase)
         {
+            Debug.LogWarning("只有玩家行动阶段可以结束回合。");
             return;
         }
 
-        if (currentTurn == TurnState.Player)
-        {
-            SetTurn(TurnState.Enemy);
-        }
-        else
-        {
-            Debug.LogWarning("当前处于非玩家回合或正在结算中，请勿连点！");
-        }
+        SetTurn(TurnState.Enemy);
     }
 
     public void SetTurn(TurnState newTurn)
@@ -201,6 +220,12 @@ public class TurnManager : MonoBehaviour
         }
 
         if (currentTurn == newTurn) return;
+
+        if (drawPhaseWatcherCoroutine != null)
+        {
+            StopCoroutine(drawPhaseWatcherCoroutine);
+            drawPhaseWatcherCoroutine = null;
+        }
 
         if (enemyTurnCoroutine != null)
         {
@@ -231,7 +256,8 @@ public class TurnManager : MonoBehaviour
         currentRoundCount++;
         UpdateTurnCounterUI();
 
-        Debug.Log($"========== 第 {currentRoundCount} 回合 / 玩家回合开始 ==========");
+        Debug.Log($"========== 第 {currentRoundCount} 回合 / 抽牌阶段开始 ==========");
+        SetPhase(TurnPhase.Draw);
 
         SetGroupState(playerBehaviours, true);
         MapInspector.Instance?.SetMapMode(false);
@@ -259,15 +285,40 @@ public class TurnManager : MonoBehaviour
 
         if (CardManager.Instance != null)
         {
-            bool useDealAnimation = currentRoundCount > 1;
-            CardManager.Instance.StartTurn(useDealAnimation);
+            CardManager.Instance.StartDrawPhase();
+            drawPhaseWatcherCoroutine = StartCoroutine(WaitForDrawPhaseCompletion());
         }
+        else
+        {
+            SetPhase(TurnPhase.PlayerAction);
+        }
+    }
+
+    private IEnumerator WaitForDrawPhaseCompletion()
+    {
+        yield return null;
+
+        while (IsPlayerTurn &&
+               currentPhase == TurnPhase.Draw &&
+               CardManager.Instance != null &&
+               CardManager.Instance.IsDealingCards)
+        {
+            yield return null;
+        }
+
+        if (IsPlayerTurn && currentPhase == TurnPhase.Draw)
+        {
+            SetPhase(TurnPhase.PlayerAction);
+        }
+
+        drawPhaseWatcherCoroutine = null;
     }
 
     private void StartEnemyTurn()
     {
-        Debug.Log($"========== 第 {currentRoundCount} 回合 / 玩家回合结束 / 敌方回合开始 ==========");
+        Debug.Log($"========== 第 {currentRoundCount} 回合 / 敌方行动阶段开始 ==========");
 
+        SetPhase(TurnPhase.EnemyAction);
         SetGroupState(playerBehaviours, false);
         MapInspector.Instance?.SetMapMode(true);
         AbilityCore.NotifyEnemyTurnStarted();
@@ -320,8 +371,82 @@ public class TurnManager : MonoBehaviour
         }
 
         enemyBehaviours.RemoveAll(monsterManager => monsterManager == null);
+
+        if (CombatStatsManager.Instance != null &&
+            CombatStatsManager.Instance.currentHP <= 0)
+        {
+            enemyTurnCoroutine = null;
+            yield break;
+        }
+
+        SetPhase(TurnPhase.Discard);
+        MapInspector.Instance?.SetMapMode(false);
+        MapInspector.Instance?.FocusOnPlayerCell();
+        yield return PlayDiscardPhase();
+
         enemyTurnCoroutine = null;
         SetTurn(TurnState.Player);
+    }
+
+    private IEnumerator PlayDiscardPhase()
+    {
+        CardManager cardManager = CardManager.Instance;
+        if (cardManager == null || !cardManager.StartDiscardPhase())
+        {
+            yield return null;
+            yield break;
+        }
+
+        while (cardManager != null && cardManager.IsDealingCards)
+        {
+            yield return null;
+        }
+    }
+
+    public bool EnterCounterPhase()
+    {
+        if (!IsEnemyTurn || currentPhase != TurnPhase.EnemyAction)
+        {
+            return false;
+        }
+
+        SetPhase(TurnPhase.Counter);
+        return currentPhase == TurnPhase.Counter;
+    }
+
+    public void ExitCounterPhase()
+    {
+        if (IsEnemyTurn && currentPhase == TurnPhase.Counter)
+        {
+            SetPhase(TurnPhase.EnemyAction);
+        }
+    }
+
+    private void SetPhase(TurnPhase newPhase)
+    {
+        if (currentPhase == newPhase)
+        {
+            return;
+        }
+
+        if (!IsPhaseValidForTurn(currentTurn, newPhase))
+        {
+            Debug.LogWarning(
+                $"[TurnManager] 阶段 {newPhase} 不属于当前回合 {currentTurn}，切换被忽略。");
+            return;
+        }
+
+        currentPhase = newPhase;
+        Debug.Log($"[TurnManager] {currentTurn} 回合进入 {currentPhase} 阶段。");
+    }
+
+    private static bool IsPhaseValidForTurn(TurnState turn, TurnPhase phase)
+    {
+        return turn == TurnState.Player
+            ? phase == TurnPhase.Draw || phase == TurnPhase.PlayerAction
+            : phase == TurnPhase.EnemyAction ||
+              phase == TurnPhase.Counter ||
+              phase == TurnPhase.Discard;
     }
 
     private void SetGroupState(List<MonoBehaviour> group, bool active)

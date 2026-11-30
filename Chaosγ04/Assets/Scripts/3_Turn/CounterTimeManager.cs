@@ -150,6 +150,12 @@ public class CounterTimeManager : MonoBehaviour
             return false;
         }
 
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager != null && !turnManager.EnterCounterPhase())
+        {
+            return false;
+        }
+
         pendingAttack = attackAction;
         hasPlayedCard = false;
         isCounterStageActive = true;
@@ -351,8 +357,9 @@ public class CounterTimeManager : MonoBehaviour
         ResetCounterTimeChromaticAberration();
 
         if (TurnManager.Instance != null &&
-            TurnManager.Instance.CurrentTurn == TurnState.Enemy)
+            TurnManager.Instance.IsEnemyTurn)
         {
+            TurnManager.Instance.ExitCounterPhase();
             MapInspector.Instance?.SetMapMode(true);
         }
     }

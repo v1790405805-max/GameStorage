@@ -76,6 +76,14 @@ public class CardDragController : MonoBehaviour
     {
         if (data == null || gridManager == null || visualManager == null) return;
 
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager != null &&
+            !turnManager.IsPlayerActionPhase &&
+            !turnManager.IsCounterPhase)
+        {
+            return;
+        }
+
         if (CardManager.Instance != null && CardManager.Instance.IsDealingCards)
         {
             return;
@@ -196,6 +204,16 @@ public class CardDragController : MonoBehaviour
     {
         if (cardUI == null || cardUI.CurrentCardData == null) return;
         CardData data = cardUI.CurrentCardData;
+
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager != null &&
+            !turnManager.IsPlayerActionPhase &&
+            !turnManager.IsCounterPhase)
+        {
+            OnCardDragEnd();
+            cardUI.ResetToOriginalState();
+            return;
+        }
 
         // 先还原拖拽预览可能造成的假设性怪物位移，再做落点校验。
         ClearEffectDragPreview();

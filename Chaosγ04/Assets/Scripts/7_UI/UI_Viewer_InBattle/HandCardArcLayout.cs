@@ -418,7 +418,7 @@ public class HandCardArcLayout : MonoBehaviour
     {
         RectTransform animationLayer = CreateCardAnimationLayer("PlayedCardFlightLayer");
         card.transform.DOKill();
-        card.ClearHighlightForPlayedAnimation();
+        card.DisableCardOutlineForExitAnimation();
         SetCardRaycasts(card, false);
 
         if (animationLayer != null && animationLayer != transform)
@@ -530,9 +530,22 @@ public class HandCardArcLayout : MonoBehaviour
     }
 
     /// <summary>
-    /// 尝试播放敌方回合结束后的完整换手动画。
+    /// 敌方回合的弃牌阶段：只弃掉旧手牌，不抽取新手牌。
     /// </summary>
-    public bool TryPlay(CardManager manager)
+    public bool TryPlayDiscardPhase(CardManager manager)
+    {
+        return TryStartPhaseAnimation(manager, PlayDiscardPhaseRoutine());
+    }
+
+    /// <summary>
+    /// 玩家回合的抽牌阶段：从牌堆抽取新手牌并完成弧形归位。
+    /// </summary>
+    public bool TryPlayDrawPhase(CardManager manager)
+    {
+        return TryStartPhaseAnimation(manager, PlayDrawPhaseRoutine());
+    }
+
+    private bool TryStartPhaseAnimation(CardManager manager, IEnumerator routine)
     {
         if (isPlaying)
         {
@@ -548,27 +561,37 @@ public class HandCardArcLayout : MonoBehaviour
         }
 
         isPlaying = true;
-        StartCoroutine(PlayRoutine());
+        StartCoroutine(routine);
         return true;
     }
 
-    private IEnumerator PlayRoutine()
+    private IEnumerator PlayDiscardPhaseRoutine()
     {
         try
         {
-            MapInspector mapInspector = MapInspector.Instance;
-            if (mapInspector != null)
-            {
-                // 先让手牌区从地图模式回到战斗模式，再以恢复后的坐标创建动画层。
-                yield return mapInspector.RestoreHandToBattleMode();
-            }
-
-            cardManager.ResetCardsPlayedThisTurn();
+            yield return RestoreHandForPhaseAnimation();
             ResolvePileTargets();
-            flightLayer = CreateCardAnimationLayer("CardDealFlightLayer");
+            flightLayer = CreateCardAnimationLayer("DiscardPhaseFlightLayer");
             Vector3 handCenter = new Vector3(0f, cardManager.cardHeightOffset, 0f);
 
             yield return AnimateDiscardHandToPile(handCenter);
+            cardManager.NotifyPileStateChanged();
+        }
+        finally
+        {
+            FinishPhaseAnimation();
+        }
+    }
+
+    private IEnumerator PlayDrawPhaseRoutine()
+    {
+        try
+        {
+            yield return RestoreHandForPhaseAnimation();
+            ResolvePileTargets();
+            flightLayer = CreateCardAnimationLayer("DrawPhaseFlightLayer");
+            Vector3 handCenter = new Vector3(0f, cardManager.cardHeightOffset, 0f);
+
             yield return AnimateDrawNewHandFromPile(handCenter);
 
             foreach (CardUI card in GetHandCardViews())
@@ -581,14 +604,29 @@ public class HandCardArcLayout : MonoBehaviour
         }
         finally
         {
-            if (flightLayer != null)
-            {
-                Destroy(flightLayer.gameObject);
-                flightLayer = null;
-            }
-
-            isPlaying = false;
+            FinishPhaseAnimation();
         }
+    }
+
+    private IEnumerator RestoreHandForPhaseAnimation()
+    {
+        MapInspector mapInspector = MapInspector.Instance;
+        if (mapInspector != null)
+        {
+            // 动画层必须基于恢复后的手牌坐标创建。
+            yield return mapInspector.RestoreHandToBattleMode();
+        }
+    }
+
+    private void FinishPhaseAnimation()
+    {
+        if (flightLayer != null)
+        {
+            Destroy(flightLayer.gameObject);
+            flightLayer = null;
+        }
+
+        isPlaying = false;
     }
 
     private IEnumerator AnimateDiscardHandToPile(Vector3 handCenter)
@@ -605,6 +643,7 @@ public class HandCardArcLayout : MonoBehaviour
         {
             if (card == null) continue;
             card.transform.DOKill();
+            card.DisableCardOutlineForExitAnimation();
             SetCardRaycasts(card, false);
             if (flightLayer != null)
             {
@@ -877,6 +916,7 @@ public class HandCardArcLayout : MonoBehaviour
         CardUI cardUI = cardObject.GetComponent<CardUI>();
         if (cardUI != null)
         {
+            cardUI.SetCardOutlinePresentationEnabled(true);
             // 换手动画自行控制从牌堆尺寸到正常尺寸的缩放，
             // 避免 CardUI.Setup 的缩放 Tween 与飞牌 Tween 同时修改 Transform。
             cardUI.Setup(data, animateScale: false);

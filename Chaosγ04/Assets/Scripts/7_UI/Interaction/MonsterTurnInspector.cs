@@ -56,18 +56,21 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private void Update()
     {
-        if (TurnManager.Instance == null)
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager == null)
         {
             return;
         }
 
+        bool isMonsterCameraPhase = IsMonsterCameraPhase(turnManager);
+
         if (!isTrackingMonsterTurn &&
-            TurnManager.Instance.CurrentTurn == TurnState.Enemy)
+            isMonsterCameraPhase)
         {
             BeginMonsterTurn();
         }
         else if (isTrackingMonsterTurn &&
-                 TurnManager.Instance.CurrentTurn == TurnState.Player)
+                 !isMonsterCameraPhase)
         {
             EndMonsterTurn();
         }
@@ -130,7 +133,7 @@ public class MonsterTurnInspector : MonoBehaviour
         // 兼容第一个 Action 在 Update 察觉敌方回合之前启动的情况。
         if (!isTrackingMonsterTurn &&
             TurnManager.Instance != null &&
-            TurnManager.Instance.CurrentTurn == TurnState.Enemy)
+            IsMonsterCameraPhase(TurnManager.Instance))
         {
             BeginMonsterTurn();
         }
@@ -160,7 +163,18 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!isTrackingMonsterTurn || mainCamera == null)
+        if (!isTrackingMonsterTurn)
+        {
+            return;
+        }
+
+        if (!IsMonsterCameraPhase(TurnManager.Instance))
+        {
+            EndMonsterTurn();
+            return;
+        }
+
+        if (mainCamera == null)
         {
             return;
         }
@@ -336,6 +350,14 @@ public class MonsterTurnInspector : MonoBehaviour
     {
         CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
         return counterTimeManager != null && counterTimeManager.IsCounterStageActive;
+    }
+
+    private static bool IsMonsterCameraPhase(TurnManager turnManager)
+    {
+        return turnManager != null &&
+               turnManager.IsEnemyTurn &&
+               (turnManager.CurrentPhase == TurnPhase.EnemyAction ||
+                turnManager.CurrentPhase == TurnPhase.Counter);
     }
 
 }

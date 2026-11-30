@@ -122,9 +122,11 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         bool isDealingCards =
             CardManager.Instance != null &&
             CardManager.Instance.IsDealingCards;
+        bool isOutsidePlayerActionPhase =
+            TurnManager.Instance != null &&
+            !TurnManager.Instance.IsPlayerActionPhase;
 
-        if ((TurnManager.Instance != null && TurnManager.Instance.CurrentTurn != TurnState.Player) ||
-            isDealingCards)
+        if (isOutsidePlayerActionPhase || isDealingCards)
         {
             pendingPressCell = null;
             pressStartTime = -1f;

@@ -219,7 +219,7 @@ public class CardManager : MonoBehaviour
     }
     #endregion
 
-    public void StartTurn(bool useDealAnimation = true)
+    public void StartDrawPhase()
     {
         if (IsDealingCards)
         {
@@ -228,34 +228,45 @@ public class CardManager : MonoBehaviour
 
         ResetCardsPlayedThisTurn();
 
-        if (useDealAnimation &&
-            HandCardArcLayout.Instance != null &&
-            HandCardArcLayout.Instance.TryPlay(this))
+        HandCardArcLayout handLayout = HandCardArcLayout.Instance;
+        if (handLayout == null)
         {
+            Debug.LogError("[CardManager] 缺少 HandCardArcLayout，无法执行统一抽牌动画。");
             return;
         }
 
-        StartTurnImmediate();
+        if (!handLayout.TryPlayDrawPhase(this))
+        {
+            Debug.LogError("[CardManager] HandCardArcLayout 无法启动统一抽牌动画。");
+        }
+    }
+
+    public bool StartDiscardPhase()
+    {
+        if (IsDealingCards)
+        {
+            return false;
+        }
+
+        HandCardArcLayout handLayout = HandCardArcLayout.Instance;
+        if (handLayout == null)
+        {
+            Debug.LogError("[CardManager] 缺少 HandCardArcLayout，无法执行弃牌阶段动画。");
+            return false;
+        }
+
+        bool started = handLayout.TryPlayDiscardPhase(this);
+        if (!started)
+        {
+            Debug.LogError("[CardManager] HandCardArcLayout 无法启动弃牌阶段动画。");
+        }
+
+        return started;
     }
 
     public void ResetCardsPlayedThisTurn()
     {
         cardsPlayedThisTurn = 0;
-    }
-
-    private void StartTurnImmediate()
-    {
-        // 动画器不可用时的数据回退路径。
-        if (hand.Count > 0) DiscardHand();
-
-        foreach (CardData specialCard in specialCards)
-        {
-            CardData cardForHand = specialCard.Clone();
-            hand.Add(cardForHand);
-            InstantiateCardUI(cardForHand);
-        }
-
-        DrawCards(cardsDrawnEachTurn, false);
     }
 
     public void DrawCards(int count, bool useDrawPileAnimation = true)
@@ -315,7 +326,28 @@ public class CardManager : MonoBehaviour
         }
 
         CardUI cardUI = cardObj.GetComponent<CardUI>();
-        if (cardUI != null) cardUI.Setup(data);
+        if (cardUI != null)
+        {
+            cardUI.Setup(data);
+            cardUI.SetCardOutlinePresentationEnabled(true);
+        }
+    }
+
+    public void SetHandCardOutlinePresentationEnabled(bool enabled)
+    {
+        if (handUIContainer == null)
+        {
+            return;
+        }
+
+        foreach (Transform child in handUIContainer)
+        {
+            CardUI cardUI = child.GetComponent<CardUI>();
+            if (cardUI != null)
+            {
+                cardUI.SetCardOutlinePresentationEnabled(enabled);
+            }
+        }
     }
 
     /// <summary>
@@ -328,6 +360,14 @@ public class CardManager : MonoBehaviour
         IReadOnlyCollection<CellManager> castTargetCells = null)
     {
         if (card == null || IsDealingCards) return;
+
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager != null &&
+            !turnManager.IsPlayerActionPhase &&
+            !turnManager.IsCounterPhase)
+        {
+            return;
+        }
 
         GridManager gridManager = FindFirstObjectByType<GridManager>();
         if (!target.IsExact && target.Coord.IsValid && gridManager != null)
