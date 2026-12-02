@@ -1,136 +1,438 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using DG.Tweening;
 
 public class PlayerStatsUI : MonoBehaviour
 {
     [Header("--- 血量 (HP) ---")]
-    public Slider hpSlider;              // 拖入 HP Canvas[cite: 24]
-    public TextMeshProUGUI hpText;       // 拖入 HP Value[cite: 24]
-    [Tooltip("血量文本格式：{0} 为当前血量，{1} 为血量上限。例如：'{0} / {1}'、'{0}' 或 'HP {0}/{1}'")]
+    public Slider hpSlider;
+    public TextMeshProUGUI hpText;
     public string hpFormat = "{0} / {1}";
 
-    [Header("--- 护甲 (Armor) ---")]
-    public Slider armorSlider;           // 拖入 Armor 节点下的 HP Canvas[cite: 24]
-    public TextMeshProUGUI armorText;    // 拖入 Armor Value[cite: 24]
-    [Tooltip("护甲文本格式：{0} 为当前护甲值。例如：'{0}' 或 '盾 {0}'")]
+    [Header("--- 血量动效：扣血闪红（无论是否有盾） ---")]
+    [Tooltip("扣血时闪红的遮罩（建议放纯红 Image + CanvasGroup，默认 alpha 为 0）")]
+    public CanvasGroup hpFlashOverlay;
+    [Range(0f, 1f)]
+    public float hpFlashPeakAlpha = 0.72f;
+    public float hpFlashFadeDuration = 0.2f;
+
+    [Header("--- 护盾 / 护甲 (Armor - 框 / UI / 数字) ---")]
+    public GameObject[] armorObjects;
+    public TextMeshProUGUI armorText;
     public string armorFormat = "{0}";
-    [Tooltip("护甲进度条满管时代表的数值上限（因为护甲通常无上限，为了让进度条有长短变化设定的视觉参考值）")]
-    public int maxArmorVisual = 50;      //[cite: 24]
 
-    [Header("--- 能量 (Energy) ---")]
-    public Slider energySlider;          // 拖入 Energy 节点下的 Canvas[cite: 24]
-    public TextMeshProUGUI energyText;   // 拖入 Energy Value[cite: 24]
-    [Tooltip("能量文本格式：{0} 为当前能量，{1} 为能量上限。例如：'{0} / {1}' 或 '{0}'")]
-    public string energyFormat = "{0} / {1}";
+    [Header("--- 护盾动效：从无到有渐入 ---")]
+    [Tooltip("护盾整体/部件所在的 CanvasGroup（从无到有出现时平滑渐入；若留空会自动在 armorObjects 上查找或添加）")]
+    public CanvasGroup armorGroupCanvasGroup;
+    [Tooltip("护盾从无到有渐入的时长（秒）")]
+    public float armorFadeInDuration = 0.18f;
 
-    [Header("--- 行动点 (Action Point) ---")]
-    public Slider actionPointSlider;     // 拖入 ActionPoint 节点下的 Canvas[cite: 24]
-    public TextMeshProUGUI actionPointText;// 拖入 ActionPoint Value[cite: 24]
-    [Tooltip("行动点文本格式：{0} 为当前行动点，{1} 为行动点上限。例如：'{0} / {1}' 或 '{0}'")]
-    public string actionPointFormat = "{0} / {1}";
+    [Header("--- 护盾动效：获得护盾（向外放大、逐渐透明、多层扩散） ---")]
+    [Tooltip("用于向外扩散放大的盾牌/护盾框节点（建议单独复制一份扩散层，Pivot 设为 (0.5, 0.5)）")]
+    public RectTransform armorPulseTarget;
+    [Tooltip("扩散层对应的 CanvasGroup（若留空会自动在 armorPulseTarget 上查找/添加）")]
+    public CanvasGroup armorPulseCanvasGroup;
+    [Tooltip("向外放大的目标倍率（例如 1.35 表示放大到 1.35 倍）")]
+    public float armorExpandScale = 1.35f;
+    [Tooltip("扩散起始透明度（0 ~ 1）")]
+    [Range(0f, 1f)]
+    public float armorPulseStartAlpha = 0.85f;
+    [Tooltip("单层向外放大并渐隐的时长（秒）")]
+    public float armorPulseDuration = 0.26f;
+    [Tooltip("连续多层之间的发散间隔（秒）")]
+    public float armorPulseLayerInterval = 0.08f;
+    [Tooltip("每次获得护盾触发的扩散层数（例如 3 表示连续向外扩出 3 层）")]
+    [Min(1)]
+    public int armorPulseLayerCount = 3;
 
-    [Header("--- 本回合行动力消耗 (Action Point Count) ---")]
-    public Slider actionPointCountSlider; // 拖入 ActionPointCount Canvas[cite: 24]
-    public TextMeshProUGUI actionPointCountText; // 拖入 ActionPointCount Value[cite: 24]
-    [Tooltip("行动力消耗文本格式：{0} 为已消耗行动力数值")]
-    public string actionPointCountFormat = "{0}";
-    [Tooltip("本回合行动力消耗条的视觉满值，用于控制 Slider 的填充比例。")]
-    public int maxActionPointCountVisual = 50; //[cite: 24]
+    [Header("--- 护盾动效：掉盾闪白 ---")]
+    [Tooltip("有盾时护盾降低的闪白遮罩（建议放纯白 Image + CanvasGroup，默认 alpha 为 0）")]
+    public CanvasGroup armorFlashOverlay;
+    [Range(0f, 1f)]
+    public float armorFlashPeakAlpha = 0.78f;
+    public float armorFlashFadeDuration = 0.18f;
+
+    [Header("--- 能量 (Energy - 仅数字) ---")]
+    public TextMeshProUGUI energyText;
+    public string energyFormat = "{0}";
+
+    [Header("--- 行动点 (Action Point - 仅数字) ---")]
+    public TextMeshProUGUI actionPointText;
+    public string actionPointFormat = "{0}";
+
+    private bool isSubscribed;
+    private bool hasInitializedStats;
+    private int lastHP;
+    private int lastArmor;
+    private Vector3 pulseDefaultScale = Vector3.one;
+    private Sequence armorPulseSeq;
+    private Tween armorFadeInTween;
+    private Tween armorFlashTween;
+    private Tween hpFlashTween;
+
+    private void Awake()
+    {
+        InitArmorGroupCanvas();
+        InitPulseTarget();
+        InitOverlay(armorFlashOverlay);
+        InitOverlay(hpFlashOverlay);
+    }
+
+    private void OnEnable()
+    {
+        TrySubscribe();
+        RefreshAllUI(playFeedback: false);
+    }
 
     private void Start()
     {
-        // 订阅 PlayerStatsManager 的属性变化事件[cite: 24]
-        if (CombatStatsManager.Instance != null)
-        {
-            CombatStatsManager.Instance.OnStatsChanged += UpdateStatsUI; //[cite: 24]
-            CombatStatsManager.Instance.OnActionPointCountChanged += UpdateActionPointCountUI; //[cite: 24]
-            UpdateStatsUI(); // 初始化时刷新一次[cite: 24]
-            UpdateActionPointCountUI(CombatStatsManager.Instance.UsedActionPointCount); //[cite: 24]
-        }
+        TrySubscribe();
+        RefreshAllUI(playFeedback: false);
+    }
+
+    private void OnDisable()
+    {
+        StopAllTweens(resetVisuals: true);
+        Unsubscribe();
     }
 
     private void OnDestroy()
     {
-        // 取消订阅，防止内存泄漏[cite: 24]
-        if (CombatStatsManager.Instance != null)
+        StopAllTweens(resetVisuals: true);
+        Unsubscribe();
+    }
+
+    private void InitArmorGroupCanvas()
+    {
+        if (armorGroupCanvasGroup == null && armorObjects != null)
         {
-            CombatStatsManager.Instance.OnStatsChanged -= UpdateStatsUI; //[cite: 24]
-            CombatStatsManager.Instance.OnActionPointCountChanged -= UpdateActionPointCountUI; //[cite: 24]
+            for (int i = 0; i < armorObjects.Length; i++)
+            {
+                if (armorObjects[i] != null)
+                {
+                    armorGroupCanvasGroup = armorObjects[i].GetComponent<CanvasGroup>();
+                    if (armorGroupCanvasGroup == null && armorObjects[i].transform.parent != null)
+                    {
+                        armorGroupCanvasGroup = armorObjects[i].transform.parent.GetComponent<CanvasGroup>();
+                    }
+                    if (armorGroupCanvasGroup != null) break;
+                }
+            }
+        }
+
+        if (armorGroupCanvasGroup != null)
+        {
+            armorGroupCanvasGroup.blocksRaycasts = false;
+            armorGroupCanvasGroup.interactable = false;
         }
     }
 
-    /// <summary>
-    /// 统一刷新所有状态的 UI 显示与进度条[cite: 24]
-    /// </summary>
-    private void UpdateStatsUI()
+    private void InitPulseTarget()
     {
-        if (CombatStatsManager.Instance == null) return; //[cite: 24]
+        if (armorPulseTarget == null) return;
 
-        var stats = CombatStatsManager.Instance; //[cite: 24]
+        pulseDefaultScale = armorPulseTarget.localScale;
 
-        // ================== 1. 更新血量 (HP) ==================[cite: 24]
-        if (hpSlider != null && stats.maxHP > 0)
+        if (armorPulseCanvasGroup == null)
         {
-            hpSlider.value = Mathf.Clamp01((float)stats.currentHP / stats.maxHP); //[cite: 24]
+            armorPulseCanvasGroup = armorPulseTarget.GetComponent<CanvasGroup>();
+            if (armorPulseCanvasGroup == null)
+            {
+                armorPulseCanvasGroup = armorPulseTarget.gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        armorPulseCanvasGroup.alpha = 0f;
+        armorPulseCanvasGroup.blocksRaycasts = false;
+        armorPulseCanvasGroup.interactable = false;
+    }
+
+    private void InitOverlay(CanvasGroup overlay)
+    {
+        if (overlay == null) return;
+        overlay.alpha = 0f;
+        overlay.blocksRaycasts = false;
+        overlay.interactable = false;
+    }
+
+    private void TrySubscribe()
+    {
+        if (isSubscribed || CombatStatsManager.Instance == null) return;
+
+        CombatStatsManager.Instance.OnStatsChanged += HandleStatsChanged;
+        isSubscribed = true;
+    }
+
+    private void Unsubscribe()
+    {
+        if (!isSubscribed) return;
+
+        if (CombatStatsManager.Instance != null)
+        {
+            CombatStatsManager.Instance.OnStatsChanged -= HandleStatsChanged;
+        }
+        isSubscribed = false;
+    }
+
+    private void HandleStatsChanged()
+    {
+        RefreshAllUI(playFeedback: true);
+    }
+
+    private void RefreshAllUI(bool playFeedback)
+    {
+        if (CombatStatsManager.Instance == null) return;
+
+        var stats = CombatStatsManager.Instance;
+        int currentHP = stats.currentHP;
+        int currentArmor = stats.currentArmor;
+
+        bool hadArmor = lastArmor > 0;
+        bool hasArmor = currentArmor > 0;
+        bool armorAppearedFromNone = hasInitializedStats && playFeedback && !hadArmor && hasArmor;
+
+        bool hpDecreased = hasInitializedStats && playFeedback && currentHP < lastHP;
+        bool armorGained = hasInitializedStats && playFeedback && currentArmor > lastArmor;
+        bool armorDecreased = hasInitializedStats && playFeedback && currentArmor < lastArmor;
+
+        // 1. 血量 (HP)
+        if (hpSlider != null)
+        {
+            hpSlider.value = stats.maxHP > 0
+                ? Mathf.Clamp01((float)currentHP / stats.maxHP)
+                : 0f;
         }
         if (hpText != null)
         {
-            hpText.text = FormatSafe(hpFormat, stats.currentHP, stats.maxHP);
+            hpText.text = FormatSafe(hpFormat, currentHP, stats.maxHP);
         }
 
-        // ================== 2. 更新护甲 (Armor) ==================[cite: 24]
-        if (armorSlider != null && maxArmorVisual > 0)
+        // 无论有没有盾，只要扣血就闪红
+        if (hpDecreased)
         {
-            armorSlider.value = Mathf.Clamp01((float)stats.currentArmor / maxArmorVisual); //[cite: 24]
+            PlayFlash(hpFlashOverlay, ref hpFlashTween, hpFlashPeakAlpha, hpFlashFadeDuration);
         }
+
+        // 2. 护盾 (Armor)：有盾显示，无盾隐藏
+        if (!hasArmor)
+        {
+            StopArmorPulseTween(resetVisuals: true);
+            armorFadeInTween?.Kill();
+            armorFadeInTween = null;
+        }
+
+        SetArmorObjectsActive(hasArmor);
+
         if (armorText != null)
         {
-            armorText.text = FormatSafe(armorFormat, stats.currentArmor);
+            armorText.text = hasArmor ? FormatSafe(armorFormat, currentArmor) : string.Empty;
         }
 
-        // ================== 3. 更新能量 (Energy) ==================[cite: 24]
-        if (energySlider != null && stats.maxEnergy > 0)
+        // 从无到有出现时渐入；已有护盾时确保保持不透明
+        if (hasArmor)
         {
-            energySlider.value = Mathf.Clamp01((float)stats.currentEnergy / stats.maxEnergy); //[cite: 24]
+            if (armorAppearedFromNone)
+            {
+                PlayArmorFadeIn();
+            }
+            else if (armorFadeInTween == null || !armorFadeInTween.IsActive())
+            {
+                if (armorGroupCanvasGroup != null)
+                {
+                    armorGroupCanvasGroup.alpha = 1f;
+                }
+            }
         }
+
+        // 每次获得护盾都播放多层向外放大、逐渐透明的扩散动画
+        if (armorGained && hasArmor)
+        {
+            PlayMultiLayerExpandFade();
+        }
+
+        // 护盾值降低时闪白
+        if (armorDecreased)
+        {
+            PlayFlash(armorFlashOverlay, ref armorFlashTween, armorFlashPeakAlpha, armorFlashFadeDuration);
+        }
+
+        // 3. 能量 (Energy - 仅数字)
         if (energyText != null)
         {
             energyText.text = FormatSafe(energyFormat, stats.currentEnergy, stats.maxEnergy);
         }
 
-        // ================== 4. 更新行动点 (Action Point) ==================[cite: 24]
-        if (actionPointSlider != null && stats.maxActionPoint > 0)
-        {
-            actionPointSlider.value = Mathf.Clamp01((float)stats.currentActionPoint / stats.maxActionPoint); //[cite: 24]
-        }
+        // 4. 行动点 (Action Point - 仅数字)
         if (actionPointText != null)
         {
             actionPointText.text = FormatSafe(actionPointFormat, stats.currentActionPoint, stats.maxActionPoint);
         }
-        if (energyText != null)
+
+        lastHP = currentHP;
+        lastArmor = currentArmor;
+        hasInitializedStats = true;
+    }
+
+    /// <summary>
+    /// 护盾部件从无到有时的平滑渐入
+    /// </summary>
+    private void PlayArmorFadeIn()
+    {
+        if (armorGroupCanvasGroup == null) return;
+
+        armorFadeInTween?.Kill();
+        armorGroupCanvasGroup.alpha = 0f;
+
+        armorFadeInTween = armorGroupCanvasGroup
+            .DOFade(1f, armorFadeInDuration)
+            .SetEase(Ease.OutQuad)
+            .SetUpdate(true);
+    }
+
+    /// <summary>
+    /// 多层向外放大并逐渐透明（波纹扩散感）
+    /// </summary>
+    private void PlayMultiLayerExpandFade()
+    {
+        if (armorPulseTarget == null) return;
+        if (armorPulseCanvasGroup == null)
         {
-            energyText.text = FormatSafe(energyFormat, stats.currentEnergy, stats.maxEnergy);
-            Debug.Log($"[PlayerStatsUI] 赋值完成，对象名: {energyText.gameObject.name}，文本内容: '{energyText.text}'");
+            InitPulseTarget();
+            if (armorPulseCanvasGroup == null) return;
+        }
+
+        StopArmorPulseTween(resetVisuals: false);
+        armorPulseSeq = DOTween.Sequence();
+
+        for (int layer = 0; layer < armorPulseLayerCount; layer++)
+        {
+            float startTime = layer * armorPulseLayerInterval;
+            Vector3 targetScale = pulseDefaultScale * armorExpandScale;
+
+            armorPulseSeq.InsertCallback(startTime, () =>
+            {
+                if (armorPulseTarget == null || armorPulseCanvasGroup == null) return;
+                if (!armorPulseTarget.gameObject.activeSelf)
+                {
+                    armorPulseTarget.gameObject.SetActive(true);
+                }
+                armorPulseTarget.localScale = pulseDefaultScale;
+                armorPulseCanvasGroup.alpha = armorPulseStartAlpha;
+            });
+
+            armorPulseSeq.Insert(
+                startTime,
+                armorPulseTarget.DOScale(targetScale, armorPulseDuration)
+                    .SetEase(Ease.OutCubic)
+            );
+
+            armorPulseSeq.Insert(
+                startTime,
+                armorPulseCanvasGroup.DOFade(0f, armorPulseDuration)
+                    .SetEase(Ease.OutQuad)
+            );
+        }
+
+        armorPulseSeq.SetUpdate(true);
+        armorPulseSeq.OnComplete(() => ResetPulseVisuals());
+    }
+
+    private void ResetPulseVisuals()
+    {
+        if (armorPulseTarget != null)
+        {
+            armorPulseTarget.localScale = pulseDefaultScale;
+        }
+        if (armorPulseCanvasGroup != null)
+        {
+            armorPulseCanvasGroup.alpha = 0f;
         }
     }
 
-    private void UpdateActionPointCountUI(int usedActionPointCount)
+    private void StopArmorPulseTween(bool resetVisuals)
     {
-        if (actionPointCountSlider != null && maxActionPointCountVisual > 0)
+        if (armorPulseSeq != null)
         {
-            actionPointCountSlider.value = Mathf.Clamp01((float)usedActionPointCount / maxActionPointCountVisual); //[cite: 24]
+            armorPulseSeq.Kill();
+            armorPulseSeq = null;
         }
 
-        if (actionPointCountText != null)
+        if (armorPulseTarget != null)
         {
-            actionPointCountText.text = FormatSafe(actionPointCountFormat, usedActionPointCount);
+            armorPulseTarget.DOKill();
+        }
+        if (armorPulseCanvasGroup != null)
+        {
+            armorPulseCanvasGroup.DOKill();
+        }
+
+        if (resetVisuals)
+        {
+            ResetPulseVisuals();
         }
     }
 
     /// <summary>
-    /// 安全格式化文本：当 Inspector 填写的占位符有误（如括号未闭合）时自动兜底，避免运行时报错
+    /// 通用闪烁反馈（闪白 / 闪红）
     /// </summary>
+    private void PlayFlash(CanvasGroup overlay, ref Tween activeTween, float peakAlpha, float fadeDuration)
+    {
+        if (overlay == null) return;
+
+        activeTween?.Kill();
+        overlay.alpha = peakAlpha;
+
+        activeTween = overlay
+            .DOFade(0f, fadeDuration)
+            .SetEase(Ease.OutQuad)
+            .SetUpdate(true);
+    }
+
+    private void StopAllTweens(bool resetVisuals)
+    {
+        StopArmorPulseTween(resetVisuals);
+
+        armorFadeInTween?.Kill();
+        armorFadeInTween = null;
+
+        armorFlashTween?.Kill();
+        armorFlashTween = null;
+
+        hpFlashTween?.Kill();
+        hpFlashTween = null;
+
+        if (resetVisuals)
+        {
+            if (armorGroupCanvasGroup != null)
+            {
+                armorGroupCanvasGroup.alpha = 1f;
+            }
+            if (armorFlashOverlay != null)
+            {
+                armorFlashOverlay.alpha = 0f;
+            }
+            if (hpFlashOverlay != null)
+            {
+                hpFlashOverlay.alpha = 0f;
+            }
+        }
+    }
+
+    private void SetArmorObjectsActive(bool active)
+    {
+        if (armorObjects == null) return;
+
+        for (int i = 0; i < armorObjects.Length; i++)
+        {
+            GameObject obj = armorObjects[i];
+            if (obj != null && obj.activeSelf != active)
+            {
+                obj.SetActive(active);
+            }
+        }
+    }
+
     private string FormatSafe(string format, params object[] args)
     {
         if (string.IsNullOrEmpty(format))
