@@ -178,6 +178,81 @@ public static class RangeSystem
     }
 
     /// <summary>
+    /// 判断目标格是否位于指定主方向对应的半平面内。
+    /// 半平面包含经过 origin 的轴向基线：朝上时包含玩家所在横排及上方所有格，
+    /// 朝右时包含玩家所在竖列及右侧所有格，其余方向同理。
+    /// </summary>
+    public static bool IsInsideHalfRange(
+        Vector2Int origin,
+        Vector2Int target,
+        Vector2Int direction)
+    {
+        int dx = target.x - origin.x;
+        int dy = target.y - origin.y;
+
+        if (direction == Vector2Int.right)
+            return dx >= 0;
+        if (direction == Vector2Int.up)
+            return dy >= 0;
+        if (direction == Vector2Int.left)
+            return dx <= 0;
+        if (direction == Vector2Int.down)
+            return dy <= 0;
+
+        return false;
+    }
+
+    /// <summary>
+    /// 从给定范围中筛选出悬停格所对应的半平面目标。
+    /// </summary>
+    public static HashSet<Vector2Int> GetHalfRangeTargetGrids(
+        HashSet<Vector2Int> rangeSet,
+        Vector2Int origin,
+        Vector2Int hoverGrid)
+    {
+        HashSet<Vector2Int> result = new HashSet<Vector2Int>();
+        if (rangeSet == null || rangeSet.Count == 0) return result;
+
+        Vector2Int direction = GetQuarterCircleDirection(origin, hoverGrid);
+        if (direction == Vector2Int.zero) return result;
+
+        foreach (Vector2Int grid in rangeSet)
+        {
+            if (IsInsideHalfRange(origin, grid, direction))
+                result.Add(grid);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 格子级半平面筛选：保留范围内的层信息，选中半平面内所有层的格子都会成为目标。
+    /// </summary>
+    public static HashSet<CellManager> GetHalfRangeTargetCells(
+        HashSet<CellManager> rangeSet,
+        Vector2Int origin,
+        Vector2Int hoverGrid,
+        GridManager gridManager)
+    {
+        HashSet<CellManager> result = new HashSet<CellManager>();
+        if (rangeSet == null || rangeSet.Count == 0 || gridManager == null) return result;
+
+        Vector2Int direction = GetQuarterCircleDirection(origin, hoverGrid);
+        if (direction == Vector2Int.zero) return result;
+
+        foreach (CellManager cell in rangeSet)
+        {
+            if (cell == null) continue;
+
+            var (cellX, cellZ) = gridManager.GetCellGridPosition(cell);
+            if (IsInsideHalfRange(origin, new Vector2Int(cellX, cellZ), direction))
+                result.Add(cell);
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// 判断两个格子是否允许在范围/寻路中互相连接。
     /// 规则：只相隔一层（层差 ≤ 1）可以连接，如 L2 可连 L1 / L3；层差 ≥ 2 无法连接，如 L1 无法连 L3。
     /// </summary>

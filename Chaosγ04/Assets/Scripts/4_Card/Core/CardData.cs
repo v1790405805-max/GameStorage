@@ -32,6 +32,7 @@ public enum TargetSelectMode
     EdgeOnly,
     Aoe,
     AQuarterCircle,
+    HalfRange,
 }
 
 /// <summary>

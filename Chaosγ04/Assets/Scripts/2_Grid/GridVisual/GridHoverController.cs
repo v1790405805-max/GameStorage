@@ -14,6 +14,13 @@ public enum GridHoverInteractionMode
 [DefaultExecutionOrder(-100)]
 public class GridHoverController : MonoBehaviour
 {
+    private enum DirectionalRangeMode
+    {
+        None,
+        QuarterCircle,
+        HalfRange
+    }
+
     public static GridHoverController Instance { get; private set; }
 
     /// <summary>
@@ -96,9 +103,9 @@ public class GridHoverController : MonoBehaviour
     private bool isPointType = false; // 标识是否为 Point 模式
     private bool isAoeMode = false;   // 标识是否为 AOE 模式（悬停范围内任意格 → 整片范围联动 Target 高亮）
     private bool aoeRangeHighlightActive = false; // AOE 整片 Target 高亮当前是否激活
-    private bool isQuarterCircleMode = false;  // 标识是否为四分之一圆模式（悬停格所在主方向联动 Target 高亮）
-    private bool quarterCircleRangeHighlightActive = false;
-    private HashSet<CellManager> activeQuarterCircleTargetSet = new HashSet<CellManager>();
+    private DirectionalRangeMode directionalRangeMode = DirectionalRangeMode.None;
+    private bool directionalRangeHighlightActive = false;
+    private HashSet<CellManager> activeDirectionalTargetSet = new HashSet<CellManager>();
     private GridHoverInteractionMode interactionMode = GridHoverInteractionMode.Normal;
     private readonly HashSet<CellManager> hoverLockedCells = new HashSet<CellManager>();
 
@@ -161,6 +168,7 @@ public class GridHoverController : MonoBehaviour
         bool aoeMode = false,
         HashSet<CellManager> validEntityTargets = null,
         bool quarterCircleMode = false,
+        bool halfRangeMode = false,
         GridHoverInteractionMode hoverMode = GridHoverInteractionMode.Normal,
         HashSet<CellManager> characterCells = null,
         object owner = null)
@@ -185,9 +193,13 @@ public class GridHoverController : MonoBehaviour
         isPointType = isPoint;
         isAoeMode = aoeMode;
         aoeRangeHighlightActive = false; // 新上下文从无高亮状态开始
-        isQuarterCircleMode = quarterCircleMode;
-        quarterCircleRangeHighlightActive = false;
-        activeQuarterCircleTargetSet.Clear();
+        directionalRangeMode = halfRangeMode
+            ? DirectionalRangeMode.HalfRange
+            : quarterCircleMode
+                ? DirectionalRangeMode.QuarterCircle
+                : DirectionalRangeMode.None;
+        directionalRangeHighlightActive = false;
+        activeDirectionalTargetSet.Clear();
         interactionMode = hoverMode;
         hasContext = true;
     }
@@ -219,9 +231,9 @@ public class GridHoverController : MonoBehaviour
         isPointType = false;
         isAoeMode = false;
         aoeRangeHighlightActive = false;
-        isQuarterCircleMode = false;
-        quarterCircleRangeHighlightActive = false;
-        activeQuarterCircleTargetSet.Clear();
+        directionalRangeMode = DirectionalRangeMode.None;
+        directionalRangeHighlightActive = false;
+        activeDirectionalTargetSet.Clear();
         interactionMode = GridHoverInteractionMode.Normal;
         hasContext = false;
     }
@@ -282,7 +294,7 @@ public class GridHoverController : MonoBehaviour
         // 坐标或实际命中格子都没变化则不处理（同一列跨层切换时 hitCell 不同，会触发更新）
         if (newHover == currentHoverGrid && hitCell == currentHoverCell) return;
 
-        // 卡牌使用大类：AnyCell、EdgeOnly、Aoe、AQuarterCircle 统一走此分支。
+        // 卡牌使用大类：AnyCell、EdgeOnly、Aoe、AQuarterCircle、HalfRange 统一走此分支。
         if (hasContext && interactionMode == GridHoverInteractionMode.CardTargeting)
         {
             CellManager oldHoverCell = currentHoverCell;
@@ -521,13 +533,13 @@ public class GridHoverController : MonoBehaviour
 
     /// <summary>
     /// 卡牌使用阶段的统一悬停分发。
-    /// 普通目标模式只维持范围原色，AOE/AQuarterCircle 才追加联动高亮。
+    /// 普通目标模式只维持范围原色，AOE/方向半区模式才追加联动高亮。
     /// </summary>
     private void HandleCardTargetingHoverTransition(Vector2Int newHover, CellManager oldHoverCell)
     {
-        if (isQuarterCircleMode)
+        if (directionalRangeMode != DirectionalRangeMode.None)
         {
-            HandleQuarterCircleHoverTransition(newHover, oldHoverCell);
+            HandleDirectionalRangeHoverTransition(newHover, oldHoverCell);
             return;
         }
 
@@ -621,15 +633,15 @@ public class GridHoverController : MonoBehaviour
     }
 
     /// <summary>
-    /// 四分之一圆模式：悬停格确定主方向后，仅联动高亮该方向的格子。
+    /// 方向半区模式：悬停格确定主方向后，仅联动高亮该方向对应的四分之一圆或半平面。
     /// </summary>
-    private void HandleQuarterCircleHoverTransition(Vector2Int newHover, CellManager oldHoverCell)
+    private void HandleDirectionalRangeHoverTransition(Vector2Int newHover, CellManager oldHoverCell)
     {
         bool newInRange = newHover.x >= 0 && RangeContainsColumn(newHover.x, newHover.y);
 
         if (!newInRange)
         {
-            RestoreQuarterCircleTargets();
+            RestoreDirectionalTargets();
 
             if (currentHoverGrid.x >= 0 && oldHoverCell != null && !activeRangeSet.Contains(oldHoverCell))
                 RestoreCellDefault(currentHoverGrid);
@@ -642,37 +654,36 @@ public class GridHoverController : MonoBehaviour
         // 中心格不产生方向，保持角色格样式。
         if (centerCell == null || IsCharacterGrid(newHover))
         {
-            RestoreQuarterCircleTargets();
+            RestoreDirectionalTargets();
             return;
         }
 
         var (originX, originZ) = gridManager.GetCellGridPosition(centerCell);
-        HashSet<CellManager> nextQuarterCircleTargets = RangeSystem.GetQuarterCircleTargetCells(
-            activeRangeSet,
-            new Vector2Int(originX, originZ),
-            newHover,
-            gridManager);
+        Vector2Int origin = new Vector2Int(originX, originZ);
+        HashSet<CellManager> nextTargets = directionalRangeMode == DirectionalRangeMode.HalfRange
+            ? RangeSystem.GetHalfRangeTargetCells(activeRangeSet, origin, newHover, gridManager)
+            : RangeSystem.GetQuarterCircleTargetCells(activeRangeSet, origin, newHover, gridManager);
 
-        if (nextQuarterCircleTargets.Count == 0)
+        if (nextTargets.Count == 0)
         {
-            RestoreQuarterCircleTargets();
+            RestoreDirectionalTargets();
             return;
         }
 
-        if (quarterCircleRangeHighlightActive && nextQuarterCircleTargets.SetEquals(activeQuarterCircleTargetSet))
+        if (directionalRangeHighlightActive && nextTargets.SetEquals(activeDirectionalTargetSet))
             return;
 
-        RestoreQuarterCircleTargets();
-        activeQuarterCircleTargetSet = nextQuarterCircleTargets;
-        HighlightQuarterCircleTargets();
-        quarterCircleRangeHighlightActive = true;
+        RestoreDirectionalTargets();
+        activeDirectionalTargetSet = nextTargets;
+        HighlightDirectionalTargets();
+        directionalRangeHighlightActive = true;
     }
 
-    private void HighlightQuarterCircleTargets()
+    private void HighlightDirectionalTargets()
     {
         if (activeConfig == null) return;
 
-        foreach (CellManager cell in activeQuarterCircleTargetSet)
+        foreach (CellManager cell in activeDirectionalTargetSet)
         {
             if (cell == null) continue;
 
@@ -706,12 +717,12 @@ public class GridHoverController : MonoBehaviour
         }
     }
 
-    private void RestoreQuarterCircleTargets()
+    private void RestoreDirectionalTargets()
     {
-        if (!quarterCircleRangeHighlightActive || activeConfig == null)
+        if (!directionalRangeHighlightActive || activeConfig == null)
             return;
 
-        foreach (CellManager cell in activeQuarterCircleTargetSet)
+        foreach (CellManager cell in activeDirectionalTargetSet)
         {
             if (cell == null) continue;
 
@@ -729,8 +740,8 @@ public class GridHoverController : MonoBehaviour
             RestoreCellBorderForCell(cell, cellX, cellZ);
         }
 
-        activeQuarterCircleTargetSet.Clear();
-        quarterCircleRangeHighlightActive = false;
+        activeDirectionalTargetSet.Clear();
+        directionalRangeHighlightActive = false;
     }
 
     private void RestoreCellBorderForCell(CellManager cell, int x, int z)
@@ -907,10 +918,10 @@ public class GridHoverController : MonoBehaviour
     {
         if (currentHoverGrid.x >= 0)
         {
-            if (isQuarterCircleMode)
+            if (directionalRangeMode != DirectionalRangeMode.None)
             {
-                if (quarterCircleRangeHighlightActive)
-                    RestoreQuarterCircleTargets();
+                if (directionalRangeHighlightActive)
+                    RestoreDirectionalTargets();
                 else if (hasContext && currentHoverCell != null && activeRangeSet.Contains(currentHoverCell))
                     RestoreCell(currentHoverGrid);
                 else

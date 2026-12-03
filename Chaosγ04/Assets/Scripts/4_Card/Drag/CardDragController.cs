@@ -131,8 +131,11 @@ public class CardDragController : MonoBehaviour
         }
 
         bool isQuarterCircleMode = data.targetSelectMode == TargetSelectMode.AQuarterCircle;
+        bool isHalfRangeMode = data.targetSelectMode == TargetSelectMode.HalfRange;
         bool allowEmptyAttackTarget =
-            data.targetSelectMode == TargetSelectMode.Aoe || isQuarterCircleMode;
+            data.targetSelectMode == TargetSelectMode.Aoe ||
+            isQuarterCircleMode ||
+            isHalfRangeMode;
         HashSet<CellManager> validEntityTargets = new HashSet<CellManager>();
         foreach (var cell in targetGrids)
         {
@@ -164,7 +167,8 @@ public class CardDragController : MonoBehaviour
                 GridHoverController.Instance.SetContext(
                     CurrentHighlightedGrids, playerCell, currentDraggingGridStyle, isPointType, validTargetGrids,
                     data.targetSelectMode == TargetSelectMode.Aoe, validEntityTargets,
-                    isQuarterCircleMode, hoverMode: GridHoverInteractionMode.CardTargeting);
+                    isQuarterCircleMode, halfRangeMode: isHalfRangeMode,
+                    hoverMode: GridHoverInteractionMode.CardTargeting);
         }
         else
         {
@@ -273,6 +277,13 @@ public class CardDragController : MonoBehaviour
 
             case TargetSelectMode.AQuarterCircle:
                 castTargetCells = GetQuarterCircleTargetCells(releaseGrid);
+                isValidDrop = releaseCell != null
+                    && CurrentHighlightedGrids.Contains(releaseCell)
+                    && castTargetCells.Contains(releaseCell);
+                break;
+
+            case TargetSelectMode.HalfRange:
+                castTargetCells = GetHalfRangeTargetCells(releaseGrid);
                 isValidDrop = releaseCell != null
                     && CurrentHighlightedGrids.Contains(releaseCell)
                     && castTargetCells.Contains(releaseCell);
@@ -703,6 +714,18 @@ public class CardDragController : MonoBehaviour
             return new HashSet<CellManager>();
 
         return RangeSystem.GetQuarterCircleTargetCells(
+            CurrentHighlightedGrids,
+            playerGridPos,
+            hoverGrid,
+            gridManager);
+    }
+
+    private HashSet<CellManager> GetHalfRangeTargetCells(Vector2Int hoverGrid)
+    {
+        if (gridManager == null || hoverGrid.x < 0 || hoverGrid.y < 0)
+            return new HashSet<CellManager>();
+
+        return RangeSystem.GetHalfRangeTargetCells(
             CurrentHighlightedGrids,
             playerGridPos,
             hoverGrid,

@@ -151,7 +151,8 @@ public class CardDataEditor : Editor
             "AnyCell  = 范围内任选一格落点\n" +
             "EdgeOnly = 只能选边沿格作为落点\n" +
             "Aoe            = 范围内任意格释放，覆盖整片范围\n" +
-            "AQuarterCircle = 按悬停格选择上下左右主方向；对角格可同时属于两个方向，但悬停对角格时默认按垂直方向判定"));
+            "AQuarterCircle = 按悬停格选择上下左右主方向；对角格可同时属于两个方向，但悬停对角格时默认按垂直方向判定\n" +
+            "HalfRange      = 按悬停格选择方向半平面；包含玩家所在轴向基线及该方向一侧的全部范围"));
 
         EditorGUILayout.Space(8f);
 
