@@ -35889,7 +35889,7 @@ MonoBehaviour:
   attackDamage: 7
   rangeType: 1
   attackRange: 1
-  targetSelectMode: 0
+  targetSelectMode: 1
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
   attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}

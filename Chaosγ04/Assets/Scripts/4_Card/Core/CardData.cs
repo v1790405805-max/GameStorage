@@ -19,7 +19,7 @@ public enum RangeType
     Point,      // 点状（以施法者自身为施法目标）
     Straight,   // 直线
     Diamond,    // 菱形
-    Square      // 方形（以施法者为中心向外扩展的方形圈）
+    Square      // 方形区域（切比雪夫半径，区域内部按四方向连通）
 }
 
 /// <summary>

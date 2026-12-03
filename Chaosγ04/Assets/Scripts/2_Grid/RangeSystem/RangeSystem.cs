@@ -16,18 +16,6 @@ public static class RangeSystem
         Vector2Int.right
     };
 
-    private static readonly Vector2Int[] EightDirections =
-    {
-        Vector2Int.up,
-        Vector2Int.down,
-        Vector2Int.left,
-        Vector2Int.right,
-        new Vector2Int(-1, -1),
-        new Vector2Int(-1, 1),
-        new Vector2Int(1, -1),
-        new Vector2Int(1, 1)
-    };
-
     /// <summary>
     /// 获取原始数学形状范围（不结合地图裁剪，仅数学坐标）
     /// </summary>
@@ -67,12 +55,11 @@ public static class RangeSystem
                 break;
 
             case RangeType.Square:
-                if (distance <= 0) break;
+                if (distance < 0) break;
                 for (int dx = -distance; dx <= distance; dx++)
                 {
                     for (int dy = -distance; dy <= distance; dy++)
                     {
-                        if (dx == 0 && dy == 0) continue;
                         area.Add(new Vector2Int(center.x + dx, center.y + dy));
                     }
                 }
@@ -264,11 +251,10 @@ public static class RangeSystem
     }
 
     /// <summary>
-    /// 格子级 BFS（跨层）：以具体格子（含层）为起点，结合地图边界/障碍物/层差规则求实际可达范围。
-    /// 邻居判定：默认四方向相邻列，Square 使用八方向相邻列；与当前格子层差 ≤ 1 的格子视为可连接
-    /// （L2 ↔ L1 / L3 可连，L1 ↔ L3 不可连）。
-    /// 形状处理：BFS 扩展阶段不做形状裁剪（允许绕行路径走出形状区域再绕回），
-    /// 最终结果再按 RangeType 形状（Straight 十字 / Diamond 菱形 / Square 方形圈）过滤，保留特殊范围的视觉语义。
+    /// 格子级范围计算（跨层），统一使用四方向相邻列。
+    /// Straight / Diamond：maxRange 是路径步数上限，最终再按形状过滤。
+    /// Square：maxRange 是切比雪夫形状半径，先在方形区域内做四方向连通扩展，不再限制路径步数。
+    /// 所有形状都保留地图边界、障碍物、水面和层差规则（相邻层差 ≤ 1）。
     /// </summary>
     public static HashSet<CellManager> CalculateReachableCells(
         CellManager startCell,
@@ -291,9 +277,20 @@ public static class RangeSystem
             reachable.Add(startCell);
             return reachable;
         }
+        if (type == RangeType.Square)
+        {
+            return CalculateSquareAreaCells(
+                startCell,
+                maxRange,
+                gridManager,
+                blockByMonster,
+                useAbilityTraversal,
+                traversingMonster,
+                blockByWater);
+        }
         if (maxRange <= 0)
         {
-            if (type != RangeType.Square) reachable.Add(startCell);
+            reachable.Add(startCell);
             return reachable;
         }
 
@@ -305,7 +302,7 @@ public static class RangeSystem
         reachable.Add(startCell);
         HashSet<CellManager> traversed = new HashSet<CellManager> { startCell };
 
-        Vector2Int[] directions = type == RangeType.Square ? EightDirections : CardinalDirections;
+        Vector2Int[] directions = CardinalDirections;
 
         // BFS 扩展阶段不做形状裁剪：绕行路径允许走出形状区域再绕回
         while (queue.Count > 0)
@@ -371,7 +368,85 @@ public static class RangeSystem
     }
 
     /// <summary>
-    /// BFS 结合地图边界/障碍物后求实际可达范围（列级兼容旧版：仅取每列顶层格子）
+    /// Square 专用区域计算：形状半径由 maxRange 决定，区域内部使用四方向连通，不以路径步数裁剪。
+    /// </summary>
+    private static HashSet<CellManager> CalculateSquareAreaCells(
+        CellManager startCell,
+        int maxRange,
+        GridManager gridManager,
+        bool blockByMonster,
+        bool useAbilityTraversal,
+        MonsterIdentityManager traversingMonster,
+        bool blockByWater)
+    {
+        HashSet<CellManager> reachable = new HashSet<CellManager>();
+        if (gridManager == null || startCell == null || maxRange < 0) return reachable;
+
+        var (startX, startZ) = gridManager.GetCellGridPosition(startCell);
+        if (!gridManager.IsValidGridPosition(startX, startZ)) return reachable;
+
+        HashSet<Vector2Int> squareShape =
+            GetRawRange(new Vector2Int(startX, startZ), maxRange, RangeType.Square);
+        if (!squareShape.Contains(new Vector2Int(startX, startZ))) return reachable;
+
+        Queue<CellManager> queue = new Queue<CellManager>();
+        HashSet<CellManager> traversed = new HashSet<CellManager> { startCell };
+        queue.Enqueue(startCell);
+        reachable.Add(startCell);
+
+        while (queue.Count > 0)
+        {
+            CellManager current = queue.Dequeue();
+            var (currentX, currentZ) = gridManager.GetCellGridPosition(current);
+
+            foreach (Vector2Int dir in CardinalDirections)
+            {
+                Vector2Int nextColumn =
+                    new Vector2Int(currentX + dir.x, currentZ + dir.y);
+                if (!squareShape.Contains(nextColumn)) continue;
+                if (!gridManager.IsValidGridPosition(nextColumn.x, nextColumn.y)) continue;
+
+                foreach (CellManager neighbor in
+                         gridManager.GetCellManagersInColumn(nextColumn.x, nextColumn.y))
+                {
+                    if (neighbor == null) continue;
+                    if (BlocksTerrainTraversal(
+                            neighbor,
+                            traversingMonster,
+                            blockByWater))
+                    {
+                        continue;
+                    }
+                    if (!CanConnectAcrossLayers(gridManager, current, neighbor)) continue;
+                    if (!traversed.Add(neighbor)) continue;
+
+                    if (blockByMonster && neighbor.HasMonsterInside)
+                    {
+                        if (useAbilityTraversal && AbilityCore.CanTraverseCell(neighbor))
+                        {
+                            if (AbilityCore.CanLandOnCell(neighbor))
+                            {
+                                reachable.Add(neighbor);
+                            }
+
+                            queue.Enqueue(neighbor);
+                        }
+
+                        continue;
+                    }
+
+                    reachable.Add(neighbor);
+                    queue.Enqueue(neighbor);
+                }
+            }
+        }
+
+        return reachable;
+    }
+
+    /// <summary>
+    /// 结合地图边界/障碍物后求范围（列级兼容旧版：仅取每列顶层格子）。
+    /// Straight / Diamond 使用路径步数上限；Square 使用切比雪夫半径和四方向区域连通。
     /// </summary>
     public static HashSet<Vector2Int> CalculateReachableGrids(
         Vector2Int startPos,
@@ -391,9 +466,19 @@ public static class RangeSystem
             reachable.Add(startPos);
             return reachable;
         }
+        if (type == RangeType.Square)
+        {
+            return CalculateSquareAreaGrids(
+                startPos,
+                maxRange,
+                gridManager,
+                blockByMonster,
+                traversingMonster,
+                blockByWater);
+        }
         if (maxRange <= 0)
         {
-            if (type != RangeType.Square) reachable.Add(startPos);
+            reachable.Add(startPos);
             return reachable;
         }
 
@@ -404,14 +489,12 @@ public static class RangeSystem
         queue.Enqueue((startPos, 0));
         reachable.Add(startPos);
 
-        Vector2Int[] directions = type == RangeType.Square ? EightDirections : CardinalDirections;
-
         while (queue.Count > 0)
         {
             var (current, step) = queue.Dequeue();
             if (step >= maxRange) continue;
 
-            foreach (var dir in directions)
+            foreach (var dir in CardinalDirections)
             {
                 Vector2Int next = current + dir;
 
@@ -432,6 +515,59 @@ public static class RangeSystem
 
                 reachable.Add(next);
                 queue.Enqueue((next, step + 1));
+            }
+        }
+
+        return reachable;
+    }
+
+    /// <summary>
+    /// Square 列级区域计算：半径决定方形边界，内部按四方向连通，不限制路径步数。
+    /// </summary>
+    private static HashSet<Vector2Int> CalculateSquareAreaGrids(
+        Vector2Int startPos,
+        int maxRange,
+        GridManager gridManager,
+        bool blockByMonster,
+        MonsterIdentityManager traversingMonster,
+        bool blockByWater)
+    {
+        HashSet<Vector2Int> reachable = new HashSet<Vector2Int>();
+        if (gridManager == null || maxRange < 0) return reachable;
+        if (!gridManager.IsValidGridPosition(startPos.x, startPos.y)) return reachable;
+
+        HashSet<Vector2Int> squareShape =
+            GetRawRange(startPos, maxRange, RangeType.Square);
+        if (!squareShape.Contains(startPos)) return reachable;
+
+        Queue<Vector2Int> queue = new Queue<Vector2Int>();
+        queue.Enqueue(startPos);
+        reachable.Add(startPos);
+
+        while (queue.Count > 0)
+        {
+            Vector2Int current = queue.Dequeue();
+
+            foreach (Vector2Int dir in CardinalDirections)
+            {
+                Vector2Int next = current + dir;
+                if (!squareShape.Contains(next)) continue;
+                if (!gridManager.IsValidGridPosition(next.x, next.y)) continue;
+                if (reachable.Contains(next)) continue;
+
+                CellManager cell = gridManager.GetCellManagerAt(next.x, next.y);
+                if (cell != null &&
+                    BlocksTerrainTraversal(
+                        cell,
+                        traversingMonster,
+                        blockByWater))
+                {
+                    continue;
+                }
+                if (blockByMonster && cell != null && cell.HasMonsterInside) continue;
+
+                reachable.Add(next);
+                queue.Enqueue(next);
             }
         }
 
