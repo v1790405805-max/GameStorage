@@ -164,7 +164,7 @@ public class EventManager : MonoBehaviour
             slot.button.onClick.RemoveAllListeners();
             slot.button.onClick.AddListener(() => OnOptionSelected(choiceIndex));
 
-            BindButtonHover(slot.button.gameObject);
+            //BindButtonHover(slot.button.gameObject);
         }
     }
 
