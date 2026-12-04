@@ -61032,20 +61032,28 @@ MonoBehaviour:
   hpSlider: {fileID: 237142849}
   hpText: {fileID: 384650228}
   hpFormat: '{0} / {1}'
-  armorSlider: {fileID: 1011262939}
+  hpFlashOverlay: {fileID: 0}
+  hpFlashPeakAlpha: 0.72
+  hpFlashFadeDuration: 0.2
+  armorObjects: []
   armorText: {fileID: 1471050387}
   armorFormat: '{0}'
-  maxArmorVisual: 50
-  energySlider: {fileID: 0}
+  armorGroupCanvasGroup: {fileID: 0}
+  armorFadeInDuration: 0.18
+  armorPulseTarget: {fileID: 0}
+  armorPulseCanvasGroup: {fileID: 0}
+  armorExpandScale: 1.35
+  armorPulseStartAlpha: 0.85
+  armorPulseDuration: 0.26
+  armorPulseLayerInterval: 0.08
+  armorPulseLayerCount: 3
+  armorFlashOverlay: {fileID: 0}
+  armorFlashPeakAlpha: 0.78
+  armorFlashFadeDuration: 0.18
   energyText: {fileID: 1404174482}
   energyFormat: '{0}'
-  actionPointSlider: {fileID: 0}
   actionPointText: {fileID: 48063878}
   actionPointFormat: '{0}'
-  actionPointCountSlider: {fileID: 0}
-  actionPointCountText: {fileID: 0}
-  actionPointCountFormat: '{0}'
-  maxActionPointCountVisual: 50
 --- !u!114 &465280097
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -294669,20 +294677,28 @@ MonoBehaviour:
   hpSlider: {fileID: 0}
   hpText: {fileID: 0}
   hpFormat: '{0} / {1}'
-  armorSlider: {fileID: 0}
+  hpFlashOverlay: {fileID: 0}
+  hpFlashPeakAlpha: 0.72
+  hpFlashFadeDuration: 0.2
+  armorObjects: []
   armorText: {fileID: 0}
   armorFormat: '{0}'
-  maxArmorVisual: 50
-  energySlider: {fileID: 0}
+  armorGroupCanvasGroup: {fileID: 0}
+  armorFadeInDuration: 0.18
+  armorPulseTarget: {fileID: 0}
+  armorPulseCanvasGroup: {fileID: 0}
+  armorExpandScale: 1.35
+  armorPulseStartAlpha: 0.85
+  armorPulseDuration: 0.26
+  armorPulseLayerInterval: 0.08
+  armorPulseLayerCount: 3
+  armorFlashOverlay: {fileID: 0}
+  armorFlashPeakAlpha: 0.78
+  armorFlashFadeDuration: 0.18
   energyText: {fileID: 0}
   energyFormat: '{0}/{1}'
-  actionPointSlider: {fileID: 0}
   actionPointText: {fileID: 0}
   actionPointFormat: '{0} / {1}'
-  actionPointCountSlider: {fileID: 0}
-  actionPointCountText: {fileID: 0}
-  actionPointCountFormat: '{0}'
-  maxActionPointCountVisual: 50
 --- !u!222 &8723226786805967567
 CanvasRenderer:
   m_ObjectHideFlags: 0
