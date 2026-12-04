@@ -810,7 +810,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 1c32451747e8e9548838ca254665b082, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 0f066ec95170afb43a800119f5ec13cf, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -38053,12 +38053,12 @@ MonoBehaviour:
   randomOffset: 0
   leftPadding: 300
   rightPadding: 300
-  minorEnemyIcon: {fileID: 21300000, guid: f6f28da06b51e304aa7a73bd4e507f9d, type: 3}
-  eliteEnemyIcon: {fileID: 21300000, guid: fa8004f955f03664387bc75645df3609, type: 3}
+  minorEnemyIcon: {fileID: 21300000, guid: 30931fd09dbcb8e42906e71417bd7d2c, type: 3}
+  eliteEnemyIcon: {fileID: 21300000, guid: dd12001cd72116340828bae25771fe16, type: 3}
   restSiteIcon: {fileID: 0}
-  shopIcon: {fileID: 21300000, guid: 94c946fd7d3f0224b934676e5459279b, type: 3}
-  eventIcon: {fileID: 21300000, guid: 45058ed306b063745923426484664c57, type: 3}
-  bossIcon: {fileID: 21300000, guid: 010a7559336f53648b5781ad6109fb43, type: 3}
+  shopIcon: {fileID: 21300000, guid: 614e8d5f246472e46b956135a5d4812e, type: 3}
+  eventIcon: {fileID: 21300000, guid: d579fe4b20e6ee04783f7421e171b3b9, type: 3}
+  bossIcon: {fileID: 21300000, guid: 491fcc2ded7b86a4f9cfa03e0c80bafa, type: 3}
   shopSceneName: 3_Shop_Scene
   eventScenes:
   - 4_Event_Scene
