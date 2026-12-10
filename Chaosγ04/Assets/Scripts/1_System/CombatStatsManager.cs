@@ -13,6 +13,7 @@ public struct MonsterSaveData
     public int hp;
     [FormerlySerializedAs("block")]
     public int armor;
+    public int attackCycleIndex;
 }
 
 [Serializable]
@@ -30,6 +31,7 @@ public class MonsterStateSnapshot
     public int mobility;
     [FormerlySerializedAs("attackDamageBonus")]
     public int attackBuff;
+    public int attackCycleIndex;
 
     public static MonsterStateSnapshot Capture(MonsterIdentityManager monster)
     {
@@ -55,6 +57,13 @@ public class MonsterStateSnapshot
             snapshot.attackBuff = stats.AttackBuff;
         }
 
+        MonsterAttackCycleAction attackCycle =
+            monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
+        if (attackCycle != null)
+        {
+            snapshot.attackCycleIndex = attackCycle.CurrentIndex;
+        }
+
         return snapshot;
     }
 
@@ -77,6 +86,10 @@ public class MonsterStateSnapshot
             stats.mobility = mobility;
             stats.SetAttackBuff(attackBuff);
         }
+
+        MonsterAttackCycleAction attackCycle =
+            monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
+        attackCycle?.RestoreIndex(attackCycleIndex);
 
         monster.gameObject.SetActive(activeSelf);
 
@@ -483,6 +496,8 @@ public class CombatStatsManager : MonoBehaviour
             MonsterStats stats = monster.GetComponent<MonsterStats>();
             int currentHp = stats != null ? stats.currentHp : 20;
             int currentArmor = stats != null ? stats.currentArmor : 0;
+            MonsterAttackCycleAction attackCycle =
+                monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
 
             savedMonsters.Add(new MonsterSaveData
             {
@@ -490,7 +505,10 @@ public class CombatStatsManager : MonoBehaviour
                 monsterFaction = monster.faction,
                 position = monster.transform.position,
                 hp = currentHp,
-                armor = currentArmor
+                armor = currentArmor,
+                attackCycleIndex = attackCycle != null
+                    ? attackCycle.CurrentIndex
+                    : 0
             });
         }
 

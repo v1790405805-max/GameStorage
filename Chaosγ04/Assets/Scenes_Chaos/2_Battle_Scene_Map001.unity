@@ -106254,6 +106254,7 @@ MonoBehaviour:
   attackRange: 2
   targetSelectMode: 3
   blocksMovementBeforeAttack: 1
+  executeWithoutValidTarget: 1
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
   attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
@@ -106292,13 +106293,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1241432922}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d2e6f94b871c4dc6b0e59ab3ba82537c, type: 3}
+  m_Script: {fileID: 11500000, guid: 7f0d5de1d6ec4c2d9d917e51f520cb37, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RobotEliteAttackCycleAction
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  normalAttack: {fileID: 1241432927}
-  sweepAttack: {fileID: 1241432933}
-  attackBuffAmount: 2
+  attackSteps:
+  - attack: {fileID: 1241432927}
+  - attack: {fileID: 1241432933}
+  loop: 1
+  advancePolicy: 0
 --- !u!21 &1244377910
 Material:
   serializedVersion: 8

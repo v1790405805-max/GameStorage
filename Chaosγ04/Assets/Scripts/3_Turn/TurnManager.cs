@@ -29,6 +29,7 @@ public enum TurnPhase
 public class TurnManager : MonoBehaviour
 {
     public static TurnManager Instance { get; private set; }
+    public event Action<TurnState> TurnStateChanged;
 
     [Header("回合状态配置")]
     [SerializeField] private TurnState currentTurn = TurnState.Player;
@@ -164,6 +165,10 @@ public class TurnManager : MonoBehaviour
                     stats.currentArmor = savedData.armor;
                 }
 
+                MonsterAttackCycleAction attackCycle =
+                    targetMonster.GetComponentInChildren<MonsterAttackCycleAction>(true);
+                attackCycle?.RestoreIndex(savedData.attackCycleIndex);
+
                 unhandledSceneMonsters.Remove(targetMonster);
             }
         }
@@ -190,6 +195,7 @@ public class TurnManager : MonoBehaviour
         currentTurn = TurnState.Player;
         SetPhase(TurnPhase.PlayerAction);
         SetGroupState(playerBehaviours, true);
+        TurnStateChanged?.Invoke(currentTurn);
 
         if (saveObj.savedTurnStartSnapshot != null && SLManager.Instance != null)
         {
@@ -261,18 +267,7 @@ public class TurnManager : MonoBehaviour
         MapInspector.Instance?.SetMapMode(false);
         MapInspector.Instance?.FocusOnPlayerCell();
 
-        // ==========================================
-        // 【新增】：玩家回合开始，刷新全场怪物的攻击意图
-        // ==========================================
-        MonsterInfoUI[] allMonsterUIs = FindObjectsByType<MonsterInfoUI>(FindObjectsSortMode.None);
-        foreach (var monsterUI in allMonsterUIs)
-        {
-            MonsterAttackAction action = monsterUI.GetComponentInParent<MonsterAttackAction>();
-            if (action != null)
-            {
-                monsterUI.SetIntent(action.IntentType, action.IntentValue);
-            }
-        }
+        TurnStateChanged?.Invoke(currentTurn);
 
         if (CombatStatsManager.Instance != null)
         {
@@ -321,14 +316,7 @@ public class TurnManager : MonoBehaviour
         MapInspector.Instance?.SetMapMode(true);
         AbilityCore.NotifyEnemyTurnStarted();
 
-        // ==========================================
-        // 【新增】：怪物开始行动，隐藏意图图标
-        // ==========================================
-        MonsterInfoUI[] allMonsterUIs = FindObjectsByType<MonsterInfoUI>(FindObjectsSortMode.None);
-        foreach (var monsterUI in allMonsterUIs)
-        {
-            monsterUI.HideIntent();
-        }
+        TurnStateChanged?.Invoke(currentTurn);
 
         enemyTurnCoroutine = StartCoroutine(ExecuteEnemyTurnSequence());
     }

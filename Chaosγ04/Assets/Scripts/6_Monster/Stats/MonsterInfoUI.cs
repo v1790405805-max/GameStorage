@@ -1,12 +1,13 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public enum MonsterIntentType
 {
-    Attack,       // 攻击模式 1
-    Attack2,      // 攻击模式 2
-    Attack3,      // 攻击模式 3
+    MeleeAttack,  // 近战攻击
+    AOEAttack,    // 范围攻击
+    RemoteAttack, // 远程攻击
     Defend,       // 叠甲
     BuffSelf,     // 加攻/强化
     DebuffPlayer  // 给玩家上减益
@@ -14,6 +15,10 @@ public enum MonsterIntentType
 
 public class MonsterInfoUI : MonoBehaviour
 {
+    [Header("意图来源")]
+    [Tooltip("提供怪物当前意图的动作管理器；留空时自动从父级查找。")]
+    [SerializeField] private MonsterActionManager actionManager;
+
     [Header("生命显示")]
     [Tooltip("当前生命值血条。")]
     [SerializeField] private Image currentHpBar;
@@ -31,14 +36,20 @@ public class MonsterInfoUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI intentValueText;
 
     [Header("意图类型图标与颜色配置")]
-    [SerializeField] private Sprite attackIcon;
-    [SerializeField] private Color attackColor = Color.white;
+    [SerializeField, FormerlySerializedAs("attackIcon")]
+    private Sprite meleeAttackIcon;
+    [SerializeField, FormerlySerializedAs("attackColor")]
+    private Color meleeAttackColor = Color.white;
 
-    [SerializeField] private Sprite attack2Icon;
-    [SerializeField] private Color attack2Color = Color.white;
+    [SerializeField, FormerlySerializedAs("attack2Icon")]
+    private Sprite aoeAttackIcon;
+    [SerializeField, FormerlySerializedAs("attack2Color")]
+    private Color aoeAttackColor = Color.white;
 
-    [SerializeField] private Sprite attack3Icon;
-    [SerializeField] private Color attack3Color = Color.white;
+    [SerializeField, FormerlySerializedAs("attack3Icon")]
+    private Sprite remoteAttackIcon;
+    [SerializeField, FormerlySerializedAs("attack3Color")]
+    private Color remoteAttackColor = Color.white;
 
     [SerializeField] private Sprite defendIcon;
     [SerializeField] private Color defendColor = Color.white;
@@ -60,22 +71,38 @@ public class MonsterInfoUI : MonoBehaviour
     [SerializeField] private bool billboardToCamera = true;
 
     private MonsterStats monsterStats;
+    private TurnManager subscribedTurnManager;
 
     private Camera MainCamera => MainCameraAppoint.Current;
 
     private void Awake()
     {
         monsterStats = GetComponentInParent<MonsterStats>();
+        ResolveActionManager();
+    }
+
+    private void OnEnable()
+    {
+        BindTurnManager();
+    }
+
+    private void OnDisable()
+    {
+        UnbindTurnManager();
     }
 
     private void Start()
     {
+        ResolveActionManager();
+        BindTurnManager();
+
         if (monsterStats != null)
         {
             UpdateHpDisplay(monsterStats.currentHp, monsterStats.maxHp);
         }
 
         HideDamagePreview();
+        RefreshIntentForCurrentTurn();
     }
 
     private void LateUpdate()
@@ -114,12 +141,12 @@ public class MonsterInfoUI : MonoBehaviour
     {
         (Sprite targetIcon, Color targetColor) = intentType switch
         {
-            MonsterIntentType.Attack2 => (attack2Icon, attack2Color),
-            MonsterIntentType.Attack3 => (attack3Icon, attack3Color),
+            MonsterIntentType.AOEAttack => (aoeAttackIcon, aoeAttackColor),
+            MonsterIntentType.RemoteAttack => (remoteAttackIcon, remoteAttackColor),
             MonsterIntentType.Defend => (defendIcon, defendColor),
             MonsterIntentType.BuffSelf => (buffIcon, buffColor),
             MonsterIntentType.DebuffPlayer => (debuffIcon, debuffColor),
-            _ => (attackIcon, attackColor)
+            _ => (meleeAttackIcon, meleeAttackColor)
         };
 
         bool shouldShowVal = showValue && value > 0;
@@ -161,6 +188,77 @@ public class MonsterInfoUI : MonoBehaviour
         {
             intentRoot.SetActive(false);
         }
+    }
+
+    private void ResolveActionManager()
+    {
+        if (actionManager == null)
+        {
+            actionManager = GetComponentInParent<MonsterActionManager>();
+        }
+    }
+
+    private void BindTurnManager()
+    {
+        if (subscribedTurnManager != null)
+        {
+            return;
+        }
+
+        subscribedTurnManager = TurnManager.Instance;
+        if (subscribedTurnManager != null)
+        {
+            subscribedTurnManager.TurnStateChanged += HandleTurnStateChanged;
+            RefreshIntentForCurrentTurn();
+        }
+    }
+
+    private void UnbindTurnManager()
+    {
+        if (subscribedTurnManager == null)
+        {
+            return;
+        }
+
+        subscribedTurnManager.TurnStateChanged -= HandleTurnStateChanged;
+        subscribedTurnManager = null;
+    }
+
+    private void HandleTurnStateChanged(TurnState turnState)
+    {
+        if (turnState == TurnState.Player)
+        {
+            RefreshIntentForCurrentTurn();
+            return;
+        }
+
+        HideIntent();
+    }
+
+    private void RefreshIntentForCurrentTurn()
+    {
+        if (TurnManager.Instance != null &&
+            TurnManager.Instance.IsEnemyTurn)
+        {
+            HideIntent();
+            return;
+        }
+
+        ResolveActionManager();
+        MonsterAttackAction intentAction =
+            actionManager != null
+                ? actionManager.PresentationIntentAttack as MonsterAttackAction
+                : null;
+
+        if (intentAction == null)
+        {
+            HideIntent();
+            return;
+        }
+
+        SetIntent(
+            intentAction.IntentType,
+            intentAction.IntentValue);
     }
 
     public void ShowDamagePreview(int estimatedDamage)

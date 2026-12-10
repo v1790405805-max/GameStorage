@@ -6,7 +6,7 @@ using UnityEngine;
 /// completes immediately; movement and attacks remain separate action steps.
 /// </summary>
 [DisallowMultipleComponent]
-public class MonsterCombatPlannerAction : MonsterActionBase
+public class MonsterCombatPlannerAction : MonsterActionBase, IMonsterIntentProvider
 {
     [Header("基础攻击")]
     [Tooltip("Planner 用于判断攻击范围、目标可达性和移动落点的基础攻击；留空时使用当前动作序列中的第一个攻击。")]
@@ -16,6 +16,7 @@ public class MonsterCombatPlannerAction : MonsterActionBase
 
     public override MonsterActionCategory Category => MonsterActionCategory.Planning;
     public override float PostActionDelay => 0f;
+    public MonsterAttackActionBase IntentAttack => basicAttack;
 
     public override bool CanExecute(MonsterActionContext context)
     {
@@ -237,7 +238,7 @@ public class MonsterCombatPlannerAction : MonsterActionBase
             }
 
             Debug.LogWarning(
-                $"[{name}] 规划阶段指定的攻击不在动作序列中，回退到 BasicAttack。");
+                $"[{name}] 规划阶段指定的攻击不在本回合攻击集合中，回退到 BasicAttack。");
         }
 
         return ResolveBasicAttack(context);
@@ -262,7 +263,7 @@ public class MonsterCombatPlannerAction : MonsterActionBase
         if (basicAttack != null)
         {
             Debug.LogWarning(
-                $"[{name}] 配置的 BasicAttack 不在当前动作序列中，已重新解析。");
+                $"[{name}] 配置的 BasicAttack 不在本回合攻击集合中，已重新解析。");
         }
 
         MonsterAttackActionBase resolvedAttack = null;
@@ -296,7 +297,7 @@ public class MonsterCombatPlannerAction : MonsterActionBase
         if (foundMultipleAttacks)
         {
             Debug.LogWarning(
-                $"[{name}] 当前动作序列存在多个攻击但未配置 BasicAttack，" +
+                $"[{name}] 当前攻击集合存在多个攻击但未配置 BasicAttack，" +
                 $"已使用 {basicAttack.name}。");
         }
 

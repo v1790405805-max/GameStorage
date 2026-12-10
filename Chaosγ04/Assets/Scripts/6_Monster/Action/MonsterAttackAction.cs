@@ -39,7 +39,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     [Header("行为类型配置")]
     [Tooltip("选择该动作的具体行为：攻击 / 叠甲 / 加攻 / 上Debuff / 切换模式")]
-    [SerializeField] private MonsterIntentType actionType = MonsterIntentType.Attack;
+    [SerializeField] private MonsterIntentType actionType = MonsterIntentType.MeleeAttack;
     [Tooltip("叠甲值 / 加攻层数 / Debuff层数（非攻击行为使用）")]
     [SerializeField, Min(0)] private int effectValue = 5;
 
@@ -62,6 +62,10 @@ public class MonsterAttackAction : MonsterAttackActionBase
     [Header("攻击移动约束")]
     [Tooltip("勾选后 Planner 禁止怪物在本次攻击前移动，本回合只会在原地行动。")]
     [SerializeField] private bool blocksMovementBeforeAttack;
+
+    [Header("攻击目标约束")]
+    [Tooltip("仅特殊攻击使用。勾选后，攻击范围内没有有效目标时仍会执行攻击动作；普通攻击请保持关闭。")]
+    [SerializeField] private bool executeWithoutValidTarget;
 
     [Header("网格引用")]
     [Tooltip("怪物攻击使用的网格管理器。")]
@@ -130,16 +134,18 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     public override string AttackID => attackID;
     public MonsterIntentType IntentType => actionType;
-    public int IntentValue => actionType == MonsterIntentType.Attack ? AttackDamage : effectValue;
     private bool IsAttackAction =>
-    actionType == MonsterIntentType.Attack ||
-    actionType == MonsterIntentType.Attack2 ||
-    actionType == MonsterIntentType.Attack3;
+        actionType == MonsterIntentType.MeleeAttack ||
+        actionType == MonsterIntentType.AOEAttack ||
+        actionType == MonsterIntentType.RemoteAttack;
+    public int IntentValue => IsAttackAction ? AttackDamage : effectValue;
     public int AttackRange => attackRange;
     public MonsterTargetSelectMode TargetSelectMode => targetSelectMode;
     public override int PreferredMaxRange => attackRange;
     public override bool AllowsMovementBeforeAttack =>
         !blocksMovementBeforeAttack;
+    public override bool AllowsExecutionWithoutTarget =>
+        executeWithoutValidTarget;
 
     private int BaseAttackDamage => attackDamage;
 
@@ -217,11 +223,13 @@ public class MonsterAttackAction : MonsterAttackActionBase
             return false;
         }
 
-        return TrySelectAttackTarget(out _, out _);
+        return TrySelectAttackTarget(out _, out _) ||
+               (IsAttackAction && AllowsExecutionWithoutTarget);
     }
 
     public override void OnSkipped()
     {
+        MarkCancelled();
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
         attackAffectedCells.Clear();
@@ -230,12 +238,14 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     protected override void OnStart()
     {
+        ResetExecutionResult();
         EnsureGridManager();
         EnsureHateSystem();
         EnsureMonsterStats();
 
         if (suppressedForTurn)
         {
+            MarkCancelled();
             CompleteAction();
             return;
         }
@@ -245,6 +255,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
              (Context.WarnAction != null &&
               Context.WarnAction.IsRestricting)))
         {
+            MarkCancelled();
             CompleteAction();
             return;
         }
@@ -252,6 +263,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
         if (gridManager == null || selfIdentity == null || hateSystem == null || monsterStats == null)
         {
             Debug.LogError($"[{name}] MonsterAttackAction 缺少 GridManager / MonsterIdentityManager / MonsterHateSystem / MonsterStats！");
+            MarkCancelled();
             CompleteAction();
             return;
         }
@@ -260,7 +272,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
         RestoreAttackRangeVisuals();
 
         // 非攻击且为 Point 范围的自 Buff / 叠甲 / 切换模式，无需搜寻敌对目标
-        if (actionType != MonsterIntentType.Attack &&
+        if (actionType != MonsterIntentType.MeleeAttack &&
             AttackRangeType == MonsterAttackRangeType.Point)
         {
             currentAttackTarget = null;
@@ -296,11 +308,17 @@ public class MonsterAttackAction : MonsterAttackActionBase
         }
         else if (!TrySelectAttackTarget(out target, out _))
         {
-            CompleteAction();
-            return;
+            MarkNoTarget();
+            if (!AllowsExecutionWithoutTarget)
+            {
+                CompleteAction();
+                return;
+            }
+
+            Debug.Log($"[{name}] 攻击范围内没有有效目标，执行特殊攻击空挥。");
         }
 
-        // 记录目标并启动打击时序协程
+        // 特殊攻击允许在没有有效目标时继续执行动作表现。
         currentAttackTarget = target;
 
         StopAttackRoutine();
@@ -309,7 +327,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     private IEnumerator AttackSequenceRoutine()
     {
-        if (actionType == MonsterIntentType.Attack || AttackRangeType != MonsterAttackRangeType.Point)
+        if (actionType == MonsterIntentType.MeleeAttack || AttackRangeType != MonsterAttackRangeType.Point)
         {
             ShowAttackRangeWarning();
             yield return new WaitForSeconds(TargetWarningDuration);
@@ -317,7 +335,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
             yield return new WaitForSeconds(TargetConfirmedDuration);
 
             CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
-            if (actionType == MonsterIntentType.Attack &&
+            if (actionType == MonsterIntentType.MeleeAttack &&
                 currentAttackTarget != null &&
                 currentAttackTarget.IsPlayer &&
                 counterTimeManager != null &&
@@ -355,22 +373,26 @@ public class MonsterAttackAction : MonsterAttackActionBase
     private void ShowAttackRangeWarning()
     {
         CellManager attackerCell = MonsterGridNavigation.FindMonsterCell(gridManager, selfIdentity);
-        if (attackerCell == null ||
-            currentAttackTarget == null ||
-            currentAttackTarget.Cell == null)
+        attackAffectedCells.Clear();
+        if (attackerCell == null)
         {
-            Debug.LogWarning($"[{name}] 无法解析攻击者或目标格，跳过攻击范围提示。");
-            attackAffectedCells.Clear();
+            Debug.LogWarning($"[{name}] 无法解析攻击者所在格，跳过攻击范围提示。");
             return;
         }
 
-        attackAffectedCells.Clear();
+        CellManager warningTargetCell =
+            ResolveAttackWarningTargetCell(attackerCell);
+        if (warningTargetCell == null)
+        {
+            return;
+        }
+
         HashSet<CellManager> baseAttackRange =
             CalculateAttackBaseRange(attackerCell);
         attackAffectedCells.UnionWith(
             BuildAffectedAttackCells(
                 attackerCell,
-                currentAttackTarget.Cell,
+                warningTargetCell,
                 baseAttackRange));
 
         EnsureVisualManager();
@@ -393,6 +415,35 @@ public class MonsterAttackAction : MonsterAttackActionBase
             gridStyle,
             Application.isPlaying);
         highlightedAttackRangeCells.UnionWith(attackAffectedCells);
+    }
+
+    private CellManager ResolveAttackWarningTargetCell(
+        CellManager attackerCell)
+    {
+        if (currentAttackTarget != null &&
+            currentAttackTarget.Cell != null)
+        {
+            return currentAttackTarget.Cell;
+        }
+
+        if (!AllowsExecutionWithoutTarget)
+        {
+            return null;
+        }
+
+        CellManager plannedTargetCell = Context != null &&
+                                        Context.CombatPlan != null &&
+                                        Context.CombatPlan.Target != null
+            ? Context.CombatPlan.Target.Cell
+            : null;
+        if (plannedTargetCell != null)
+        {
+            return plannedTargetCell;
+        }
+
+        return targetSelectMode == MonsterTargetSelectMode.Aoe
+            ? attackerCell
+            : null;
     }
 
     private void ShowAttackTargetConfirmed()
@@ -487,7 +538,10 @@ public class MonsterAttackAction : MonsterAttackActionBase
         {
             case MonsterTargetSelectMode.AnyCell:
             case MonsterTargetSelectMode.EdgeOnly:
-                affectedCells.Add(targetCell);
+                if (baseAttackRange.Contains(targetCell))
+                {
+                    affectedCells.Add(targetCell);
+                }
                 break;
 
             case MonsterTargetSelectMode.Aoe:
@@ -525,8 +579,13 @@ public class MonsterAttackAction : MonsterAttackActionBase
                 }
         }
 
-        // 目标格始终属于本次攻击区域；方向无法解析时也不会让主目标落空。
-        affectedCells.Add(targetCell);
+        // 目标格只有位于实际攻击范围内时才加入结算区域。
+        // 特殊攻击可以用范围外目标确定方向，但不能因此命中范围外目标。
+        if (baseAttackRange.Contains(targetCell))
+        {
+            affectedCells.Add(targetCell);
+        }
+
         return affectedCells;
     }
 
@@ -537,6 +596,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     public override void ResetTurnState()
     {
+        ResetExecutionResult();
         suppressedForTurn = false;
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
@@ -792,15 +852,29 @@ public class MonsterAttackAction : MonsterAttackActionBase
             monsterStats == null ||
             monsterStats.currentHp <= 0)
         {
+            MarkCancelled();
             Debug.Log($"[{name}] 动作取消：执行者已死亡或失效。");
             return;
         }
 
+        if (IsAttackAction && currentAttackTarget == null)
+        {
+            if (AllowsExecutionWithoutTarget)
+            {
+                MarkExecuted();
+                return;
+            }
+
+            MarkNoTarget();
+            return;
+        }
+
+        MarkExecuted();
         switch (actionType)
         {
-            case MonsterIntentType.Attack:
-            case MonsterIntentType.Attack2:
-            case MonsterIntentType.Attack3:
+            case MonsterIntentType.MeleeAttack:
+            case MonsterIntentType.AOEAttack:
+            case MonsterIntentType.RemoteAttack:
                 if (currentAttackTarget != null)
                 {
                     ResolveAttackDamage();
@@ -922,6 +996,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     public override void CancelAction()
     {
+        MarkCancelled();
         base.CancelAction();
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
