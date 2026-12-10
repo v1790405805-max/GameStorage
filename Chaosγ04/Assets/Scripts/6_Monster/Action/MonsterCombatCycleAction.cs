@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditorInternal;
+#endif
 
 public enum MonsterCombatCycleAdvancePolicy
 {
@@ -312,3 +316,113 @@ public class MonsterCombatCycleAction :
         }
     }
 }
+
+#if UNITY_EDITOR
+[CustomPropertyDrawer(typeof(MonsterCombatCycleStep))]
+public sealed class MonsterCombatCycleStepDrawer : PropertyDrawer
+{
+    private readonly Dictionary<string, ReorderableList> actionLists =
+        new Dictionary<string, ReorderableList>();
+
+    public override float GetPropertyHeight(
+        SerializedProperty property,
+        GUIContent label)
+    {
+        ReorderableList actionList = GetOrCreateList(property);
+        return EditorGUIUtility.singleLineHeight +
+               EditorGUIUtility.standardVerticalSpacing +
+               actionList.GetHeight();
+    }
+
+    public override void OnGUI(
+        Rect position,
+        SerializedProperty property,
+        GUIContent label)
+    {
+        ReorderableList actionList = GetOrCreateList(property);
+        EditorGUI.BeginProperty(position, label, property);
+
+        float lineHeight = EditorGUIUtility.singleLineHeight;
+        float spacing = EditorGUIUtility.standardVerticalSpacing;
+        Rect labelRect = new Rect(
+            position.x,
+            position.y,
+            position.width,
+            lineHeight);
+        EditorGUI.LabelField(labelRect, label, EditorStyles.boldLabel);
+
+        Rect listRect = new Rect(
+            position.x,
+            labelRect.yMax + spacing,
+            position.width,
+            actionList.GetHeight());
+        actionList.DoList(listRect);
+
+        EditorGUI.EndProperty();
+    }
+
+    private ReorderableList GetOrCreateList(
+        SerializedProperty property)
+    {
+        string cacheKey =
+            $"{property.serializedObject.targetObject.GetInstanceID()}:" +
+            property.propertyPath;
+        if (actionLists.TryGetValue(
+                cacheKey,
+                out ReorderableList cachedList))
+        {
+            return cachedList;
+        }
+
+        SerializedProperty actions =
+            property.FindPropertyRelative("actions");
+        ReorderableList actionList = new ReorderableList(
+            actions.serializedObject,
+            actions,
+            draggable: true,
+            displayHeader: true,
+            displayAddButton: true,
+            displayRemoveButton: true);
+
+        actionList.drawHeaderCallback = rect =>
+            EditorGUI.LabelField(
+                rect,
+                $"Combat Actions ({actions.arraySize})",
+                EditorStyles.boldLabel);
+
+        actionList.drawElementCallback =
+            (rect, index, isActive, isFocused) =>
+            {
+                SerializedProperty element =
+                    actions.GetArrayElementAtIndex(index);
+                MonsterCombatActionBase action =
+                    element.objectReferenceValue as
+                    MonsterCombatActionBase;
+
+                string actionID =
+                    action != null &&
+                    !string.IsNullOrWhiteSpace(action.ActionID)
+                        ? action.ActionID
+                        : "(No Action ID)";
+                string tooltip = action != null
+                    ? $"{action.name} [{action.GetType().Name}]"
+                    : "Assign a monster combat action.";
+
+                Rect fieldRect = new Rect(
+                    rect.x,
+                    rect.y + 2f,
+                    rect.width,
+                    EditorGUIUtility.singleLineHeight);
+                EditorGUI.PropertyField(
+                    fieldRect,
+                    element,
+                    new GUIContent(actionID, tooltip));
+            };
+
+        actionList.elementHeight =
+            EditorGUIUtility.singleLineHeight + 4f;
+        actionLists[cacheKey] = actionList;
+        return actionList;
+    }
+}
+#endif

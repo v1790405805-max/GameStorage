@@ -21,15 +21,17 @@ public class MonsterInfoUI : MonoBehaviour
     [Header("意图显示")]
     [Tooltip("意图区域的根节点。")]
     [SerializeField] private GameObject intentRoot;
-    [Tooltip("意图图标。")]
+    [Tooltip("意图图标模板，用于运行时生成列表项。")]
     [SerializeField] private Image intentIcon;
-    [Tooltip("意图数值文本。")]
+    [Tooltip("意图数值文本模板，用于运行时生成列表项。")]
     [SerializeField] private TextMeshProUGUI intentValueText;
 
-    [Header("副意图显示")]
-    [SerializeField] private GameObject secondaryIntentRoot;
-    [SerializeField] private Image secondaryIntentIcon;
-    [SerializeField] private TextMeshProUGUI secondaryIntentValueText;
+    [Header("意图列表布局")]
+    [Tooltip("意图列表容器；留空时运行时在 IntentRoot 下创建。")]
+    [SerializeField] private RectTransform intentContainer;
+    [SerializeField, Min(1f)] private float intentItemWidth = 96f;
+    [Tooltip("Item 根节点间距。允许负值以压缩 Item 的中心距离。")]
+    [SerializeField] private float intentItemSpacing = 8f;
 
     [Header("意图类型图标与颜色配置")]
     [SerializeField, FormerlySerializedAs("attackIcon")]
@@ -68,6 +70,9 @@ public class MonsterInfoUI : MonoBehaviour
 
     private MonsterStats monsterStats;
     private TurnManager subscribedTurnManager;
+    private readonly List<IntentItemView> intentItems =
+        new List<IntentItemView>();
+    private bool intentTemplatesInitialized;
 
     private Camera MainCamera => MainCameraAppoint.Current;
 
@@ -133,52 +138,12 @@ public class MonsterInfoUI : MonoBehaviour
         }
     }
 
-    public void SetIntent(MonsterIntentType intentType, int value, bool showValue = true)
-    {
-        (Sprite targetIcon, Color targetColor) =
-            ResolveIntentStyle(intentType);
-
-        bool shouldShowVal = showValue && value > 0;
-        SetIntent(targetIcon, targetColor, value, shouldShowVal);
-    }
-
-    public void SetIntent(Sprite icon, int value, bool showValue = true)
-    {
-        SetIntent(icon, Color.white, value, showValue);
-    }
-
-    public void SetIntent(Sprite icon, Color iconColor, int value, bool showValue = true)
-    {
-        if (intentRoot != null)
-        {
-            intentRoot.SetActive(true);
-        }
-
-        if (intentIcon != null)
-        {
-            if (icon != null)
-            {
-                intentIcon.sprite = icon;
-            }
-            intentIcon.color = iconColor;
-        }
-
-        if (intentValueText != null)
-        {
-            intentValueText.gameObject.SetActive(showValue);
-            intentValueText.text = value > 0 ? value.ToString() : string.Empty;
-            intentValueText.color = iconColor; // 【新增】数值文本同步跟随意图颜色
-        }
-    }
-
     public void HideIntent()
     {
         if (intentRoot != null)
         {
             intentRoot.SetActive(false);
         }
-
-        HideSecondaryIntent();
     }
 
     private void ResolveActionManager()
@@ -244,111 +209,206 @@ public class MonsterInfoUI : MonoBehaviour
             return;
         }
 
-        MonsterCombatAction primary = FindPrimaryIntent(intents);
-        if (primary == null)
+        InitializeIntentTemplates();
+        if (intentContainer == null)
         {
             HideIntent();
             return;
         }
 
-        SetPrimaryIntent(primary);
-        MonsterCombatAction secondary = FindSecondaryIntent(
-            intents,
-            primary);
-        SetSecondaryIntent(secondary);
-    }
-
-    private void SetPrimaryIntent(MonsterCombatAction action)
-    {
-        (Sprite icon, Color color) = ResolveIntentStyle(action);
-        SetIntent(
-            icon,
-            color,
-            action.IntentValue,
-            action.IntentValue > 0);
-    }
-
-    private static MonsterCombatAction FindPrimaryIntent(
-        IReadOnlyList<MonsterCombatActionBase> intents)
-    {
-        for (int i = 0; i < intents.Count; i++)
-        {
-            if (intents[i] is MonsterCombatAction action &&
-                action.IsOffensiveAction)
-            {
-                return action;
-            }
-        }
-
+        List<MonsterCombatAction> actions =
+            new List<MonsterCombatAction>();
         for (int i = 0; i < intents.Count; i++)
         {
             if (intents[i] is MonsterCombatAction action)
             {
-                return action;
+                actions.Add(action);
             }
         }
 
-        return null;
-    }
-
-    private static MonsterCombatAction FindSecondaryIntent(
-        IReadOnlyList<MonsterCombatActionBase> intents,
-        MonsterCombatAction primary)
-    {
-        for (int i = 0; i < intents.Count; i++)
+        if (actions.Count == 0)
         {
-            if (intents[i] is MonsterCombatAction action &&
-                action != primary)
-            {
-                return action;
-            }
+            HideIntent();
+            return;
         }
 
-        return null;
+        intentRoot.SetActive(true);
+        EnsureIntentItemCount(actions.Count);
+
+        for (int i = 0; i < actions.Count; i++)
+        {
+            BindIntentItem(intentItems[i], actions[i]);
+        }
+
+        for (int i = actions.Count; i < intentItems.Count; i++)
+        {
+            intentItems[i].Root.gameObject.SetActive(false);
+        }
+
+        ApplySymmetricIntentLayout(actions.Count);
     }
 
-    private void SetSecondaryIntent(MonsterCombatAction action)
+    private void InitializeIntentTemplates()
     {
-        if (secondaryIntentRoot == null)
+        if (intentTemplatesInitialized ||
+            intentRoot == null ||
+            intentIcon == null ||
+            intentValueText == null)
         {
             return;
         }
 
-        if (action == null)
+        if (intentContainer == null)
         {
-            HideSecondaryIntent();
-            return;
+            GameObject containerObject = new GameObject(
+                "IntentContainer",
+                typeof(RectTransform));
+            containerObject.layer = intentRoot.layer;
+            intentContainer =
+                containerObject.GetComponent<RectTransform>();
+            intentContainer.SetParent(intentRoot.transform, false);
         }
 
-        secondaryIntentRoot.SetActive(true);
+        ConfigureCenteredRect(intentContainer);
+        intentContainer.anchoredPosition = new Vector2(
+            0f,
+            ResolveTemplateIntentVerticalOffset());
+        intentIcon.gameObject.SetActive(false);
+        intentValueText.gameObject.SetActive(false);
+        intentTemplatesInitialized = true;
+    }
+
+    private float ResolveTemplateIntentVerticalOffset()
+    {
+        float iconY = intentIcon.rectTransform.anchoredPosition.y;
+        float valueY = intentValueText.rectTransform.anchoredPosition.y;
+        return (iconY + valueY) * 0.5f;
+    }
+
+    private void EnsureIntentItemCount(int requiredCount)
+    {
+        while (intentItems.Count < requiredCount)
+        {
+            intentItems.Add(CreateIntentItem());
+        }
+    }
+
+    private IntentItemView CreateIntentItem()
+    {
+        GameObject itemObject = new GameObject(
+            "IntentItem",
+            typeof(RectTransform));
+        itemObject.layer = intentRoot.layer;
+
+        RectTransform itemRect =
+            itemObject.GetComponent<RectTransform>();
+        itemRect.SetParent(intentContainer, false);
+        ConfigureCenteredRect(itemRect);
+        itemRect.sizeDelta = new Vector2(
+            intentItemWidth,
+            72f);
+
+        GameObject iconObject = Instantiate(
+            intentIcon.gameObject,
+            itemRect,
+            false);
+        iconObject.name = "Icon";
+        iconObject.SetActive(true);
+        Image icon = iconObject.GetComponent<Image>();
+        RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+        ConfigureCenteredRect(iconRect);
+        iconRect.sizeDelta = intentIcon.rectTransform.sizeDelta;
+        iconRect.localScale = intentIcon.rectTransform.localScale;
+        icon.preserveAspect = true;
+
+        GameObject valueObject = Instantiate(
+            intentValueText.gameObject,
+            itemRect,
+            false);
+        valueObject.name = "Value";
+        valueObject.SetActive(true);
+        TextMeshProUGUI valueText =
+            valueObject.GetComponent<TextMeshProUGUI>();
+        RectTransform valueRect =
+            valueObject.GetComponent<RectTransform>();
+        ConfigureCenteredRect(valueRect);
+        valueRect.sizeDelta = new Vector2(
+            intentItemWidth * 0.46f,
+            48f);
+        valueRect.localScale = intentValueText.rectTransform.localScale;
+        valueText.alignment = TextAlignmentOptions.Center;
+
+        return new IntentItemView
+        {
+            Root = itemRect,
+            Icon = icon,
+            IconRect = iconRect,
+            Value = valueText,
+            ValueRect = valueRect
+        };
+    }
+
+    private void BindIntentItem(
+        IntentItemView item,
+        MonsterCombatAction action)
+    {
+        item.Root.gameObject.SetActive(true);
         (Sprite icon, Color color) =
             ResolveIntentStyle(action);
-        if (secondaryIntentIcon != null)
+
+        if (icon != null)
         {
-            if (icon != null)
-            {
-                secondaryIntentIcon.sprite = icon;
-            }
-            secondaryIntentIcon.color = color;
+            item.Icon.sprite = icon;
+        }
+        item.Icon.color = color;
+
+        bool showValue = action.IntentValue > 0;
+        item.Value.gameObject.SetActive(showValue);
+        item.Value.text = showValue
+            ? action.IntentValue.ToString()
+            : string.Empty;
+        item.Value.color = color;
+
+        item.IconRect.anchoredPosition = new Vector2(
+            showValue ? -intentItemWidth * 0.22f : 0f,
+            0f);
+        item.ValueRect.anchoredPosition = new Vector2(
+            intentItemWidth * 0.18f,
+            0f);
+    }
+
+    private void ApplySymmetricIntentLayout(int count)
+    {
+        if (intentContainer == null || count <= 0)
+        {
+            return;
         }
 
-        if (secondaryIntentValueText != null)
+        float step = intentItemWidth + intentItemSpacing;
+        float totalWidth =
+            count * intentItemWidth +
+            (count - 1) * intentItemSpacing;
+        float startX =
+            -(totalWidth - intentItemWidth) * 0.5f;
+
+        intentContainer.sizeDelta = new Vector2(
+            totalWidth,
+            72f);
+
+        for (int i = 0; i < count; i++)
         {
-            bool showValue = action.IntentValue > 0;
-            secondaryIntentValueText.gameObject.SetActive(showValue);
-            secondaryIntentValueText.text = showValue
-                ? action.IntentValue.ToString()
-                : string.Empty;
-            secondaryIntentValueText.color = color;
+            intentItems[i].Root.anchoredPosition =
+                new Vector2(startX + i * step, 0f);
         }
     }
 
-    private void HideSecondaryIntent()
+    private static void ConfigureCenteredRect(RectTransform rect)
     {
-        if (secondaryIntentRoot != null)
-        {
-            secondaryIntentRoot.SetActive(false);
-        }
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.localRotation = Quaternion.identity;
     }
 
     private (Sprite, Color) ResolveIntentStyle(
@@ -424,5 +484,14 @@ public class MonsterInfoUI : MonoBehaviour
         {
             previewDamageRoot.SetActive(false);
         }
+    }
+
+    private sealed class IntentItemView
+    {
+        public RectTransform Root;
+        public Image Icon;
+        public RectTransform IconRect;
+        public TextMeshProUGUI Value;
+        public RectTransform ValueRect;
     }
 }

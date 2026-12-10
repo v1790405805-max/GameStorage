@@ -301,6 +301,10 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         CurrentStage = MonsterActionStage.Finished;
 
         OnSequenceCompleted?.Invoke();
+        if (actionContext != null)
+        {
+            actionContext.ActiveActions = null;
+        }
         // 通知 TurnManager，本怪物全部动作已完成
         OnSequenceFinished?.Invoke();
     }
@@ -954,21 +958,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         HashSet<MonsterCombatActionBase> added =
             new HashSet<MonsterCombatActionBase>();
 
-        if (actionContext != null &&
-            actionContext.ActiveActions != null)
-        {
-            for (int i = 0; i < actionContext.ActiveActions.Count; i++)
-            {
-                MonsterCombatActionBase action =
-                    actionContext.ActiveActions[i];
-                if (action != null && added.Add(action))
-                {
-                    results.Add(action);
-                }
-            }
-        }
-
-        if (results.Count == 0 && actionSequence != null)
+        if (actionSequence != null)
         {
             for (int i = 0; i < actionSequence.Count; i++)
             {
@@ -995,6 +985,21 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
                 if (results.Count > 0)
                 {
                     break;
+                }
+            }
+        }
+
+        if (results.Count == 0 &&
+            actionContext != null &&
+            actionContext.ActiveActions != null)
+        {
+            for (int i = 0; i < actionContext.ActiveActions.Count; i++)
+            {
+                MonsterCombatActionBase action =
+                    actionContext.ActiveActions[i];
+                if (action != null && added.Add(action))
+                {
+                    results.Add(action);
                 }
             }
         }
