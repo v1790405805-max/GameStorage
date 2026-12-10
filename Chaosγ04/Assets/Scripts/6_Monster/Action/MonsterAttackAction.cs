@@ -1,12 +1,14 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using static TMPro.Examples.ObjectSpin;
 
 /// <summary>
-/// 怪物攻击范围的数学形状。
+/// 怪物攻击/行为范围的数学形状。
 /// </summary>
 public enum MonsterAttackRangeType
 {
+    Point = 0, // 仅自身/单点（用于叠甲、加攻、切换模式）
     Straight = 1,
     Diamond = 2,
     Square = 3
@@ -26,8 +28,7 @@ public enum MonsterTargetSelectMode
 }
 
 /// <summary>
-/// Monster attack action. The attack target is selected by MonsterHateSystem and may be
-/// the player or any other hostile-faction monster. Leave decisions suppress this action.
+/// 怪物万能行为脚本：支持攻击、叠甲、加攻、上 Debuff、切换模式等行为。
 /// 已接入动画 Hit 关键帧事件同步结算与后摇控制。
 /// </summary>
 public class MonsterAttackAction : MonsterAttackActionBase
@@ -36,18 +37,26 @@ public class MonsterAttackAction : MonsterAttackActionBase
     [Tooltip("用于区分不同攻击类型的稳定 ID，例如 Dog_Bite、Crocodile_TailSwipe。")]
     [SerializeField] private string attackID = string.Empty;
 
+    [Header("行为类型配置")]
+    [Tooltip("选择该动作的具体行为：攻击 / 叠甲 / 加攻 / 上Debuff / 切换模式")]
+    [SerializeField] private MonsterIntentType actionType = MonsterIntentType.Attack;
+    [Tooltip("叠甲值 / 加攻层数 / Debuff层数（非攻击行为使用）")]
+    [SerializeField, Min(0)] private int effectValue = 5;
+
     [Header("攻击数值")]
     [Tooltip("本次攻击的基础伤害，最终伤害会叠加 MonsterStats 中的 AttackBuff。")]
     [SerializeField, Min(0)] private int attackDamage = 1;
 
     [Header("攻击范围")]
-    [Tooltip("攻击范围使用的数学形状。")]
-    [SerializeField] private MonsterAttackRangeType rangeType =
+    [Tooltip("攻击范围使用的数学形状。Point 仅作用于自身所在格。")]
+    [SerializeField]
+    private MonsterAttackRangeType rangeType =
         MonsterAttackRangeType.Diamond;
     [Tooltip("攻击范围的最大格子距离。")]
     [SerializeField, Min(0)] private int attackRange = 1;
     [Tooltip("攻击范围内可选区域的模式。具体目标仍由仇恨系统选出；Aoe / AQuarterCircle / HalfRange 会作用于模式选中的整片区域。")]
-    [SerializeField] private MonsterTargetSelectMode targetSelectMode =
+    [SerializeField]
+    private MonsterTargetSelectMode targetSelectMode =
         MonsterTargetSelectMode.AnyCell;
 
     [Header("攻击移动约束")]
@@ -77,9 +86,9 @@ public class MonsterAttackAction : MonsterAttackActionBase
     [SerializeField, Min(0f)] private float targetConfirmedDuration = 0.3f;
 
     [Header("攻击伤害结算时序")]
-    [Tooltip("攻击动画播放后等待多久结算伤害。")]
+    [Tooltip("攻击动画播放后等待多久结算伤害/效果。")]
     [SerializeField, Min(0f)] private float damageApplyDelay = 0.35f;
-    [Tooltip("伤害结算后等待攻击收招表现完成的时间。")]
+    [Tooltip("伤害/效果结算后等待收招表现完成的时间。")]
     [SerializeField, Min(0f)] private float postDamageDelay = 0.25f;
 
     [Header("若进入反击阶段等待再进行攻击的时间间隔")]
@@ -120,6 +129,12 @@ public class MonsterAttackAction : MonsterAttackActionBase
     }
 
     public override string AttackID => attackID;
+    public MonsterIntentType IntentType => actionType;
+    public int IntentValue => actionType == MonsterIntentType.Attack ? AttackDamage : effectValue;
+    private bool IsAttackAction =>
+    actionType == MonsterIntentType.Attack ||
+    actionType == MonsterIntentType.Attack2 ||
+    actionType == MonsterIntentType.Attack3;
     public int AttackRange => attackRange;
     public MonsterTargetSelectMode TargetSelectMode => targetSelectMode;
     public override int PreferredMaxRange => attackRange;
@@ -186,6 +201,13 @@ public class MonsterAttackAction : MonsterAttackActionBase
         EnsureGridManager();
         EnsureHateSystem();
         EnsureMonsterStats();
+
+        if (!IsAttackAction &&
+            AttackRangeType == MonsterAttackRangeType.Point)
+        {
+            return monsterStats != null;
+        }
+
         if (gridManager == null ||
             selfIdentity == null ||
             hateSystem == null ||
@@ -237,6 +259,16 @@ public class MonsterAttackAction : MonsterAttackActionBase
         gridManager.EnsureGridSystemInitialized();
         RestoreAttackRangeVisuals();
 
+        // 非攻击且为 Point 范围的自 Buff / 叠甲 / 切换模式，无需搜寻敌对目标
+        if (actionType != MonsterIntentType.Attack &&
+            AttackRangeType == MonsterAttackRangeType.Point)
+        {
+            currentAttackTarget = null;
+            StopAttackRoutine();
+            attackRoutine = StartCoroutine(AttackSequenceRoutine());
+            return;
+        }
+
         MonsterTarget target = null;
         MonsterCombatPlan plan = Context != null ? Context.CombatPlan : null;
         CellManager selfCell = MonsterGridNavigation.FindMonsterCell(
@@ -277,33 +309,34 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     private IEnumerator AttackSequenceRoutine()
     {
-        ShowAttackRangeWarning();
-        yield return new WaitForSeconds(TargetWarningDuration);
-        ShowAttackTargetConfirmed();
-        yield return new WaitForSeconds(TargetConfirmedDuration);
-
-        CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
-        if (currentAttackTarget != null &&
-            currentAttackTarget.IsPlayer &&
-            counterTimeManager != null &&
-            counterTimeManager.TryOpen(this))
+        if (actionType == MonsterIntentType.Attack || AttackRangeType != MonsterAttackRangeType.Point)
         {
-            RestoreAttackRangeVisuals();
-            counterTimeManager.FocusOnPlayerCell();
-            yield return counterTimeManager.WaitForResolution(counterCardPresentationDelay);
+            ShowAttackRangeWarning();
+            yield return new WaitForSeconds(TargetWarningDuration);
+            ShowAttackTargetConfirmed();
+            yield return new WaitForSeconds(TargetConfirmedDuration);
+
+            CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
+            if (actionType == MonsterIntentType.Attack &&
+                currentAttackTarget != null &&
+                currentAttackTarget.IsPlayer &&
+                counterTimeManager != null &&
+                counterTimeManager.TryOpen(this))
+            {
+                RestoreAttackRangeVisuals();
+                counterTimeManager.FocusOnPlayerCell();
+                yield return counterTimeManager.WaitForResolution(counterCardPresentationDelay);
+            }
         }
 
         PlayAttackAnimation();
         RestoreAttackRangeVisuals();
 
-        // 等待攻击动画播放到伤害结算时间点
+        // 等待动画播放到结算时间点
         yield return new WaitForSeconds(DamageApplyDelay);
-        if (currentAttackTarget != null)
-        {
-            ResolveAttackDamage();
-        }
+        ResolveActionEffect();
 
-        // 等待伤害结算后的收招表现完成，再让行动结束
+        // 等待结算后的收招表现完成，再让行动结束
         yield return new WaitForSeconds(PostDamageDelay);
 
         CompleteAction();
@@ -408,6 +441,11 @@ public class MonsterAttackAction : MonsterAttackActionBase
     private HashSet<CellManager> CalculateAttackBaseRange(
         CellManager attackerCell)
     {
+        if (AttackRangeType == MonsterAttackRangeType.Point)
+        {
+            return new HashSet<CellManager> { attackerCell };
+        }
+
         if (AttackRangeType == MonsterAttackRangeType.Square)
         {
             return RangeSystem.CalculateReachableCells(
@@ -420,7 +458,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
                 blockByWater: true);
         }
 
-        HashSet<CellManager> attackRange =
+        HashSet<CellManager> attackRangeSet =
             MonsterGridNavigation.CalculateReachableCells(
                 gridManager,
                 selfIdentity,
@@ -429,9 +467,9 @@ public class MonsterAttackAction : MonsterAttackActionBase
                 blockByMonsters: false,
                 includePlayerCell: true);
 
-        attackRange.RemoveWhere(
+        attackRangeSet.RemoveWhere(
             cell => !IsCellWithinAttackShape(attackerCell, cell));
-        return attackRange;
+        return attackRangeSet;
     }
 
     private HashSet<CellManager> BuildAffectedAttackCells(
@@ -457,34 +495,34 @@ public class MonsterAttackAction : MonsterAttackActionBase
                 break;
 
             case MonsterTargetSelectMode.AQuarterCircle:
-            {
-                var (originX, originZ) =
-                    gridManager.GetCellGridPosition(attackerCell);
-                var (targetX, targetZ) =
-                    gridManager.GetCellGridPosition(targetCell);
-                affectedCells.UnionWith(
-                    RangeSystem.GetQuarterCircleTargetCells(
-                        baseAttackRange,
-                        new Vector2Int(originX, originZ),
-                        new Vector2Int(targetX, targetZ),
-                        gridManager));
-                break;
-            }
+                {
+                    var (originX, originZ) =
+                        gridManager.GetCellGridPosition(attackerCell);
+                    var (targetX, targetZ) =
+                        gridManager.GetCellGridPosition(targetCell);
+                    affectedCells.UnionWith(
+                        RangeSystem.GetQuarterCircleTargetCells(
+                            baseAttackRange,
+                            new Vector2Int(originX, originZ),
+                            new Vector2Int(targetX, targetZ),
+                            gridManager));
+                    break;
+                }
 
             case MonsterTargetSelectMode.HalfRange:
-            {
-                var (originX, originZ) =
-                    gridManager.GetCellGridPosition(attackerCell);
-                var (targetX, targetZ) =
-                    gridManager.GetCellGridPosition(targetCell);
-                affectedCells.UnionWith(
-                    RangeSystem.GetHalfRangeTargetCells(
-                        baseAttackRange,
-                        new Vector2Int(originX, originZ),
-                        new Vector2Int(targetX, targetZ),
-                        gridManager));
-                break;
-            }
+                {
+                    var (originX, originZ) =
+                        gridManager.GetCellGridPosition(attackerCell);
+                    var (targetX, targetZ) =
+                        gridManager.GetCellGridPosition(targetCell);
+                    affectedCells.UnionWith(
+                        RangeSystem.GetHalfRangeTargetCells(
+                            baseAttackRange,
+                            new Vector2Int(originX, originZ),
+                            new Vector2Int(targetX, targetZ),
+                            gridManager));
+                    break;
+                }
         }
 
         // 目标格始终属于本次攻击区域；方向无法解析时也不会让主目标落空。
@@ -608,6 +646,11 @@ public class MonsterAttackAction : MonsterAttackActionBase
             return false;
         }
 
+        if (AttackRangeType == MonsterAttackRangeType.Point)
+        {
+            return originCell == targetCell;
+        }
+
         if (originCell == targetCell)
         {
             return true;
@@ -643,6 +686,11 @@ public class MonsterAttackAction : MonsterAttackActionBase
         if (gridManager == null || originCell == null || targetCell == null)
         {
             return false;
+        }
+
+        if (AttackRangeType == MonsterAttackRangeType.Point)
+        {
+            return originCell == targetCell;
         }
 
         var (originX, originZ) = gridManager.GetCellGridPosition(originCell);
@@ -738,16 +786,46 @@ public class MonsterAttackAction : MonsterAttackActionBase
             : attackID.Trim();
     }
 
-    private void ResolveAttackDamage()
+    private void ResolveActionEffect()
     {
         if (!gameObject.activeInHierarchy ||
             monsterStats == null ||
             monsterStats.currentHp <= 0)
         {
-            Debug.Log($"[{name}] 攻击取消：攻击者已死亡或失效。");
+            Debug.Log($"[{name}] 动作取消：执行者已死亡或失效。");
             return;
         }
 
+        switch (actionType)
+        {
+            case MonsterIntentType.Attack:
+            case MonsterIntentType.Attack2:
+            case MonsterIntentType.Attack3:
+                if (currentAttackTarget != null)
+                {
+                    ResolveAttackDamage();
+                }
+                break;
+
+            case MonsterIntentType.Defend:
+                monsterStats.currentArmor += effectValue;
+                Debug.Log($"[{name}] 叠甲 +{effectValue}，当前护甲: {monsterStats.currentArmor}");
+                break;
+
+            case MonsterIntentType.BuffSelf:
+                monsterStats.AddAttackBuff(effectValue);
+                Debug.Log($"[{name}] 攻击力提升 +{effectValue}，当前Buff: {monsterStats.AttackBuff}");
+                break;
+
+            case MonsterIntentType.DebuffPlayer:
+                PlayerBuffManager.Instance?.RemoveSturdy(effectValue);
+                Debug.Log($"[{name}] 对玩家施加减益，移除坚固 {effectValue}");
+                break;
+        }
+    }
+
+    private void ResolveAttackDamage()
+    {
         if (attackAffectedCells.Count == 0)
         {
             Debug.LogWarning($"[{name}] 攻击落空：受影响格集合为空。");
@@ -853,4 +931,3 @@ public class MonsterAttackAction : MonsterAttackActionBase
         ResetAttackAnimation();
     }
 }
-

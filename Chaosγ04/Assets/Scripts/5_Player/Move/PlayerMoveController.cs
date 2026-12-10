@@ -372,6 +372,10 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
         isMoving = false;
         if (playerAnimator != null) playerAnimator.SetBool("Move", false);
+        if (playerOccupiedCell != null)
+        {
+            BattleQuestManager.Instance?.NotifyPlayerMovedToTile(playerOccupiedCell.gameObject);
+        }
     }
 
     private void HandleGridInteraction()
@@ -943,6 +947,10 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         isManualMoveInProgress = false;
         isMoving = false;
         if (playerAnimator != null) playerAnimator.SetBool("Move", false);
+        if (playerOccupiedCell != null)
+        {
+            BattleQuestManager.Instance?.NotifyPlayerMovedToTile(playerOccupiedCell.gameObject);
+        }
 
         onFinished?.Invoke(true);
     }

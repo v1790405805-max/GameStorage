@@ -2,6 +2,16 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+public enum MonsterIntentType
+{
+    Attack,       // 攻击模式 1
+    Attack2,      // 攻击模式 2
+    Attack3,      // 攻击模式 3
+    Defend,       // 叠甲
+    BuffSelf,     // 加攻/强化
+    DebuffPlayer  // 给玩家上减益
+}
+
 public class MonsterInfoUI : MonoBehaviour
 {
     [Header("生命显示")]
@@ -19,6 +29,25 @@ public class MonsterInfoUI : MonoBehaviour
     [SerializeField] private Image intentIcon;
     [Tooltip("意图数值文本。")]
     [SerializeField] private TextMeshProUGUI intentValueText;
+
+    [Header("意图类型图标与颜色配置")]
+    [SerializeField] private Sprite attackIcon;
+    [SerializeField] private Color attackColor = Color.white;
+
+    [SerializeField] private Sprite attack2Icon;
+    [SerializeField] private Color attack2Color = Color.white;
+
+    [SerializeField] private Sprite attack3Icon;
+    [SerializeField] private Color attack3Color = Color.white;
+
+    [SerializeField] private Sprite defendIcon;
+    [SerializeField] private Color defendColor = Color.white;
+
+    [SerializeField] private Sprite buffIcon;
+    [SerializeField] private Color buffColor = Color.white;
+
+    [SerializeField] private Sprite debuffIcon;
+    [SerializeField] private Color debuffColor = Color.white;
 
     [Header("伤害预览显示")]
     [Tooltip("伤害预览的根节点。")]
@@ -81,22 +110,48 @@ public class MonsterInfoUI : MonoBehaviour
         }
     }
 
+    public void SetIntent(MonsterIntentType intentType, int value, bool showValue = true)
+    {
+        (Sprite targetIcon, Color targetColor) = intentType switch
+        {
+            MonsterIntentType.Attack2 => (attack2Icon, attack2Color),
+            MonsterIntentType.Attack3 => (attack3Icon, attack3Color),
+            MonsterIntentType.Defend => (defendIcon, defendColor),
+            MonsterIntentType.BuffSelf => (buffIcon, buffColor),
+            MonsterIntentType.DebuffPlayer => (debuffIcon, debuffColor),
+            _ => (attackIcon, attackColor)
+        };
+
+        bool shouldShowVal = showValue && value > 0;
+        SetIntent(targetIcon, targetColor, value, shouldShowVal);
+    }
+
     public void SetIntent(Sprite icon, int value, bool showValue = true)
+    {
+        SetIntent(icon, Color.white, value, showValue);
+    }
+
+    public void SetIntent(Sprite icon, Color iconColor, int value, bool showValue = true)
     {
         if (intentRoot != null)
         {
             intentRoot.SetActive(true);
         }
 
-        if (intentIcon != null && icon != null)
+        if (intentIcon != null)
         {
-            intentIcon.sprite = icon;
+            if (icon != null)
+            {
+                intentIcon.sprite = icon;
+            }
+            intentIcon.color = iconColor;
         }
 
         if (intentValueText != null)
         {
             intentValueText.gameObject.SetActive(showValue);
             intentValueText.text = value > 0 ? value.ToString() : string.Empty;
+            intentValueText.color = iconColor; // 【新增】数值文本同步跟随意图颜色
         }
     }
 

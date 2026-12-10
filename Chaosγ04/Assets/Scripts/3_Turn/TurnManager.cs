@@ -267,10 +267,10 @@ public class TurnManager : MonoBehaviour
         MonsterInfoUI[] allMonsterUIs = FindObjectsByType<MonsterInfoUI>(FindObjectsSortMode.None);
         foreach (var monsterUI in allMonsterUIs)
         {
-            MonsterAttackAction attackAction = monsterUI.GetComponentInParent<MonsterAttackAction>();
-            if (attackAction != null)
+            MonsterAttackAction action = monsterUI.GetComponentInParent<MonsterAttackAction>();
+            if (action != null)
             {
-                monsterUI.SetIntent(null, attackAction.AttackDamage);
+                monsterUI.SetIntent(action.IntentType, action.IntentValue);
             }
         }
 

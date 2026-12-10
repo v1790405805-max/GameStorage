@@ -56,14 +56,24 @@ public class BattleQuestManager : MonoBehaviour
     {
         Instance = this;
     }
-
+    private void OnGuideBehaviorStarted(GuideBehavior behavior)
+    {
+        if (behavior != null && behavior.BehaviorName == "第二回合提示")
+        {
+            CheckCondition(QuestConditionType.TutorialPhase1Done);
+        }
+    }
     private void OnEnable()
     {
+        if (GuideManager.Instance != null)
+            GuideManager.Instance.GuideBehaviorStarted += OnGuideBehaviorStarted;
         MonsterStats.OnAnyMonsterDied += OnMonsterDied;
     }
 
     private void OnDisable()
     {
+        if (GuideManager.Instance != null)
+            GuideManager.Instance.GuideBehaviorStarted -= OnGuideBehaviorStarted;
         MonsterStats.OnAnyMonsterDied -= OnMonsterDied;
     }
 
@@ -186,7 +196,17 @@ public class BattleQuestManager : MonoBehaviour
                     break;
 
                 case QuestConditionType.KillAllMonsters:
-                    met = FindObjectsByType<MonsterStats>(FindObjectsSortMode.None).Length == 0;
+                    MonsterStats[] allMonsters = FindObjectsByType<MonsterStats>(FindObjectsSortMode.None);
+                    bool anyAlive = false;
+                    foreach (var m in allMonsters)
+                    {
+                        if (!m.IsDead)
+                        {
+                            anyAlive = true;
+                            break;
+                        }
+                    }
+                    met = !anyAlive;
                     break;
 
                 case QuestConditionType.KillMonstersByName:
@@ -195,7 +215,7 @@ public class BattleQuestManager : MonoBehaviour
                     bool anyNameAlive = false;
                     foreach (var m in aliveByName)
                     {
-                        if (m.gameObject.name.Contains(q.targetNameKeyword))
+                        if (!m.IsDead && m.gameObject.name.Contains(q.targetNameKeyword))
                         {
                             anyNameAlive = true;
                             break;
@@ -210,7 +230,7 @@ public class BattleQuestManager : MonoBehaviour
                     bool anyTagAlive = false;
                     foreach (var m in aliveByTag)
                     {
-                        if (m.gameObject.CompareTag(q.targetTag))
+                        if (!m.IsDead && m.gameObject.CompareTag(q.targetTag))
                         {
                             anyTagAlive = true;
                             break;
