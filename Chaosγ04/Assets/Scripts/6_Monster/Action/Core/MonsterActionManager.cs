@@ -30,7 +30,6 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     private bool isExecuting = false;
     private Coroutine sequenceCoroutine;
     private MonsterIdentityManager selfIdentity;
-    private MonsterAttackActionBase attackAction;
     private MonsterMoveAction moveAction;
     private MonsterLeaveAction leaveAction;
     private MonsterWarnAction warnAction;
@@ -317,11 +316,18 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
 
         if (action is MonsterAttackActionBase attackAction &&
             context != null &&
-            context.CombatPlan != null &&
-            context.CombatPlan.SelectedAttack != null &&
-            context.CombatPlan.SelectedAttack != attackAction)
+            context.CombatPlan != null)
         {
-            return true;
+            MonsterAttackActionBase plannedAttack =
+                context.CombatPlan.PlannedAttack != null
+                    ? context.CombatPlan.PlannedAttack
+                    : context.CombatPlan.SelectedAttack;
+
+            if (plannedAttack != null &&
+                plannedAttack != attackAction)
+            {
+                return true;
+            }
         }
 
         return false;
@@ -388,24 +394,6 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         if (selfIdentity == null)
         {
             selfIdentity = GetComponent<MonsterIdentityManager>();
-        }
-
-        if (attackAction == null)
-        {
-            attackAction = GetComponent<MonsterAttackActionBase>();
-            if (attackAction == null && actionSequence != null)
-            {
-                for (int i = 0; i < actionSequence.Count; i++)
-                {
-                    MonsterActionStep step = actionSequence[i];
-                    if (step != null &&
-                        step.action is MonsterAttackActionBase candidate)
-                    {
-                        attackAction = candidate;
-                        break;
-                    }
-                }
-            }
         }
 
         if (moveAction == null)
@@ -733,7 +721,19 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             }
         }
 
-        actionSequence.Insert(0, new MonsterActionStep
+        int plannerInsertIndex = 0;
+        for (int i = 0; i < actionSequence.Count; i++)
+        {
+            MonsterActionStep step = actionSequence[i];
+            if (step != null &&
+                step.action != null &&
+                step.action.Category == MonsterActionCategory.Planning)
+            {
+                plannerInsertIndex = i + 1;
+            }
+        }
+
+        actionSequence.Insert(plannerInsertIndex, new MonsterActionStep
         {
             action = plannerAction
         });

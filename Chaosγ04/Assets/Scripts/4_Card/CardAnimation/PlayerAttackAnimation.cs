@@ -4,47 +4,55 @@ using UnityEngine;
 public class PlayerAttackAnimation : CardAnimationCore
 {
     private static readonly int AttackHash = Animator.StringToHash("Attack");
-    private static readonly int HorizontalHash = Animator.StringToHash("Horizontal");
-    private static readonly int VerticalHash = Animator.StringToHash("Vertical");
 
     public override bool Execute(CardData card, Vector2Int targetGrid)
     {
         Animator animator = GetPlayerAnimator();
         if (animator == null) return false;
 
-        UpdateAttackDirection(animator, targetGrid);
+        UpdateAttackOrientation(animator, targetGrid);
         PlayOneShotTrigger(animator, AttackHash);
         return true;
     }
 
-    private static void UpdateAttackDirection(Animator animator, Vector2Int targetGrid)
+    private static void UpdateAttackOrientation(
+        Animator animator,
+        Vector2Int targetGrid)
     {
         PlayerMoveController moveController = UnityEngine.Object.FindFirstObjectByType<PlayerMoveController>();
         if (moveController == null) return;
 
         Vector2Int playerGrid = moveController.PlayerGridPos;
-        int dx = targetGrid.x - playerGrid.x;
-        int dy = targetGrid.y - playerGrid.y;
+        Vector2Int orientation = OrientationCore.ToCardinal(
+            targetGrid - playerGrid);
+        if (!OrientationCore.IsCardinal(orientation))
+        {
+            return;
+        }
 
-        if (dx < 0)
+        if (PlayerOrientationController.Instance != null)
         {
-            animator.SetFloat(HorizontalHash, -1f);
-            animator.SetFloat(VerticalHash, -1f);
+            PlayerOrientationController.Instance.SetOrientation(orientation);
+            return;
         }
-        else if (dx > 0)
+
+        if (CombatStatsManager.Instance != null)
         {
-            animator.SetFloat(HorizontalHash, 1f);
-            animator.SetFloat(VerticalHash, 1f);
+            CombatStatsManager.Instance.SetPlayerOrientation(orientation);
+            return;
         }
-        else if (dy < 0)
+
+        if (!OrientationCore.HasFloatParameter(animator, "Horizontal") ||
+            !OrientationCore.HasFloatParameter(animator, "Vertical"))
         {
-            animator.SetFloat(HorizontalHash, -1f);
-            animator.SetFloat(VerticalHash, 1f);
+            return;
         }
-        else if (dy > 0)
-        {
-            animator.SetFloat(HorizontalHash, 1f);
-            animator.SetFloat(VerticalHash, -1f);
-        }
+
+        OrientationCore.ToAnimator(
+            orientation,
+            out float horizontal,
+            out float vertical);
+        animator.SetFloat("Horizontal", horizontal);
+        animator.SetFloat("Vertical", vertical);
     }
 }

@@ -20,7 +20,7 @@ MonoBehaviour:
   cost: 1
   effectFlags: 2
   moveDistance: 0
-  damage: 5
+  damage: 6
   armor: 0
   healthChange: 0
   energyChange: 0
@@ -44,4 +44,4 @@ MonoBehaviour:
   hitVFXOffset: {x: 0, y: 0.5, z: 0}
   gridStyle: {fileID: 11400000, guid: 88afb53f10edd8244949d4b08ce8e10e, type: 2}
   counterGridStyle: {fileID: 0}
-  description: "\u5BF91\u683C\u8303\u56F4\u5185\u7684\u654C\u4EBA\u653B\u51FB\uFF0C\u9020\u62105\u70B9\u4F24\u5BB3"
+  description: "\u5BF91\u683C\u8303\u56F4\u5185\u7684\u654C\u4EBA\u653B\u51FB\uFF0C\u9020\u62106\u70B9\u4F24\u5BB3"

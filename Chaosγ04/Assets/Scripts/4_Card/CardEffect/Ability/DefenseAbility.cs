@@ -13,8 +13,6 @@ public sealed class DefenseAbility : AbilityCore
     private const string PlayerTag = "Player";
 
     private static readonly int AttackHash = Animator.StringToHash("Attack");
-    private static readonly int HorizontalHash = Animator.StringToHash("Horizontal");
-    private static readonly int VerticalHash = Animator.StringToHash("Vertical");
 
     private PlayerOrientationDamageController damageController;
     private GridManager gridManager;
@@ -147,29 +145,37 @@ public sealed class DefenseAbility : AbilityCore
         }
 
         Vector2Int playerGrid = playerMoveController.PlayerGridPos;
-        int deltaX = attackerGrid.x - playerGrid.x;
-        int deltaY = attackerGrid.y - playerGrid.y;
+        Vector2Int orientation = OrientationCore.ToCardinal(
+            attackerGrid - playerGrid);
+        if (!OrientationCore.IsCardinal(orientation))
+        {
+            return;
+        }
 
-        if (deltaX < 0)
+        if (PlayerOrientationController.Instance != null)
         {
-            playerAnimator.SetFloat(HorizontalHash, -1f);
-            playerAnimator.SetFloat(VerticalHash, -1f);
+            PlayerOrientationController.Instance.SetOrientation(orientation);
+            return;
         }
-        else if (deltaX > 0)
+
+        if (CombatStatsManager.Instance != null)
         {
-            playerAnimator.SetFloat(HorizontalHash, 1f);
-            playerAnimator.SetFloat(VerticalHash, 1f);
+            CombatStatsManager.Instance.SetPlayerOrientation(orientation);
+            return;
         }
-        else if (deltaY < 0)
+
+        if (!OrientationCore.HasFloatParameter(playerAnimator, "Horizontal") ||
+            !OrientationCore.HasFloatParameter(playerAnimator, "Vertical"))
         {
-            playerAnimator.SetFloat(HorizontalHash, -1f);
-            playerAnimator.SetFloat(VerticalHash, 1f);
+            return;
         }
-        else if (deltaY > 0)
-        {
-            playerAnimator.SetFloat(HorizontalHash, 1f);
-            playerAnimator.SetFloat(VerticalHash, -1f);
-        }
+
+        OrientationCore.ToAnimator(
+            orientation,
+            out float horizontal,
+            out float vertical);
+        playerAnimator.SetFloat("Horizontal", horizontal);
+        playerAnimator.SetFloat("Vertical", vertical);
     }
 
     private static void PlayAttackAnimation(Animator playerAnimator)

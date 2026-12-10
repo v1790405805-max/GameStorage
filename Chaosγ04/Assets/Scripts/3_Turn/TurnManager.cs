@@ -134,9 +134,7 @@ public class TurnManager : MonoBehaviour
             Debug.Log($"[TurnManager] 已恢复玩家位置至: {saveObj.savedPlayerPosition}");
         }
 
-        saveObj.Horizontal = saveObj.savedHorizontal;
-        saveObj.Vertical = saveObj.savedVertical;
-        saveObj.RestorePlayerFacing();
+        saveObj.RestorePlayerOrientation(saveObj.savedOrientation);
 
         MonsterIdentityManager[] sceneMonsters = FindObjectsByType<MonsterIdentityManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         List<MonsterIdentityManager> unhandledSceneMonsters = new List<MonsterIdentityManager>(sceneMonsters);

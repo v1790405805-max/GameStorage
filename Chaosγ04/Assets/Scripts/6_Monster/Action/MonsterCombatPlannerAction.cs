@@ -1,13 +1,5 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
-
-[Serializable]
-public sealed class MonsterAttackPriorityEntry
-{
-    public MonsterAttackActionBase attackAction;
-    public int priority;
-}
 
 /// <summary>
 /// Builds one combat plan for the current turn. It only makes a decision and
@@ -16,11 +8,9 @@ public sealed class MonsterAttackPriorityEntry
 [DisallowMultipleComponent]
 public class MonsterCombatPlannerAction : MonsterActionBase
 {
-    [Header("攻击优先级")]
-    [Tooltip("Planner 是攻击优先级的唯一配置入口；未登记的攻击使用优先级 0。")]
-    [SerializeField]
-    private List<MonsterAttackPriorityEntry> attackPriorities =
-        new List<MonsterAttackPriorityEntry>();
+    [Header("基础攻击")]
+    [Tooltip("Planner 用于判断攻击范围、目标可达性和移动落点的基础攻击；留空时使用当前动作序列中的第一个攻击。")]
+    [SerializeField] private MonsterAttackActionBase basicAttack;
 
     private MonsterHateSystem hateSystem;
 
@@ -90,6 +80,14 @@ public class MonsterCombatPlannerAction : MonsterActionBase
             return;
         }
 
+        MonsterAttackActionBase activeAttack =
+            ResolveActiveAttack(context);
+        if (activeAttack == null)
+        {
+            CompleteAction();
+            return;
+        }
+
         List<MonsterTarget> targets =
             hateSystem.GetHostileTargets(context.GridManager);
         if (targets == null || targets.Count == 0)
@@ -98,7 +96,8 @@ public class MonsterCombatPlannerAction : MonsterActionBase
             return;
         }
 
-        int mobility = context.MoveAction != null
+        int mobility = context.MoveAction != null &&
+                       activeAttack.AllowsMovementBeforeAttack
             ? context.MoveAction.Mobility
             : 0;
         HashSet<CellManager> reachableCells =
@@ -150,67 +149,56 @@ public class MonsterCombatPlannerAction : MonsterActionBase
                     startCell,
                     destination);
 
-                foreach (MonsterAttackActionBase attack in context.AttackActions)
-                {
-                    if (attack == null)
-                    {
-                        continue;
-                    }
-
-                    int attackPriority = GetAttackPriority(attack);
-                    if (attack.TryEvaluateAttackFrom(
-                            destination,
-                            target,
-                            playerVisible,
-                            out int attackDistance))
-                    {
-                        CombatCandidate candidate = new CombatCandidate
-                        {
-                            Attack = attack,
-                            Target = target,
-                            Destination = destination,
-                            AttackPriority = attackPriority,
-                            TargetHate = targetHate,
-                            AttackDistance = attackDistance,
-                            MovementSteps = movementSteps
-                        };
-
-                        if (IsBetterAttackCandidate(candidate, bestAttack))
-                        {
-                            bestAttack = candidate;
-                        }
-
-                        continue;
-                    }
-
-                    int targetDistance = MonsterGridNavigation.GetPathDistance(
-                        context.GridManager,
-                        context.Self,
+                if (activeAttack.TryEvaluateAttackFrom(
                         destination,
-                        target.Cell,
-                        ignoreUnitBlockers: true);
-                    int approachGap = targetDistance == int.MaxValue
-                        ? int.MaxValue
-                        : Mathf.Max(
-                            0,
-                            targetDistance - attack.PreferredMaxRange);
-                    CombatCandidate approachCandidate = new CombatCandidate
+                        target,
+                        playerVisible,
+                        out int attackDistance))
+                {
+                    CombatCandidate candidate = new CombatCandidate
                     {
-                        Attack = attack,
+                        Attack = activeAttack,
                         Target = target,
                         Destination = destination,
-                        AttackPriority = attackPriority,
                         TargetHate = targetHate,
-                        MovementSteps = movementSteps,
-                        ApproachGap = approachGap
+                        AttackDistance = attackDistance,
+                        MovementSteps = movementSteps
                     };
 
-                    if (IsBetterApproachCandidate(
-                            approachCandidate,
-                            bestApproach))
+                    if (IsBetterAttackCandidate(candidate, bestAttack))
                     {
-                        bestApproach = approachCandidate;
+                        bestAttack = candidate;
                     }
+
+                    continue;
+                }
+
+                int targetDistance = MonsterGridNavigation.GetPathDistance(
+                    context.GridManager,
+                    context.Self,
+                    destination,
+                    target.Cell,
+                    ignoreUnitBlockers: true);
+                int approachGap = targetDistance == int.MaxValue
+                    ? int.MaxValue
+                    : Mathf.Max(
+                        0,
+                        targetDistance - activeAttack.PreferredMaxRange);
+                CombatCandidate approachCandidate = new CombatCandidate
+                {
+                    Attack = activeAttack,
+                    Target = target,
+                    Destination = destination,
+                    TargetHate = targetHate,
+                    MovementSteps = movementSteps,
+                    ApproachGap = approachGap
+                };
+
+                if (IsBetterApproachCandidate(
+                        approachCandidate,
+                        bestApproach))
+                {
+                    bestApproach = approachCandidate;
                 }
             }
         }
@@ -224,7 +212,10 @@ public class MonsterCombatPlannerAction : MonsterActionBase
 
         context.CombatPlan = new MonsterCombatPlan
         {
-            SelectedAttack = bestAttack != null ? selected.Attack : null,
+            PlannedAttack = activeAttack,
+            SelectedAttack = bestAttack != null
+                ? activeAttack
+                : null,
             Target = selected.Target,
             MoveDestination = selected.Destination,
             PlannedAttackDistance = selected.AttackDistance,
@@ -234,20 +225,102 @@ public class MonsterCombatPlannerAction : MonsterActionBase
         CompleteAction();
     }
 
-    private int GetAttackPriority(MonsterAttackActionBase attack)
+    private MonsterAttackActionBase ResolveActiveAttack(
+        MonsterActionContext context)
     {
-        if (attackPriorities != null)
+        MonsterAttackActionBase contextAttack = context.ActiveAttack;
+        if (contextAttack != null)
         {
-            foreach (MonsterAttackPriorityEntry entry in attackPriorities)
+            if (ContainsAttack(context.AttackActions, contextAttack))
             {
-                if (entry != null && entry.attackAction == attack)
-                {
-                    return entry.priority;
-                }
+                return contextAttack;
+            }
+
+            Debug.LogWarning(
+                $"[{name}] 规划阶段指定的攻击不在动作序列中，回退到 BasicAttack。");
+        }
+
+        return ResolveBasicAttack(context);
+    }
+
+    private MonsterAttackActionBase ResolveBasicAttack(
+        MonsterActionContext context)
+    {
+        if (context == null ||
+            context.AttackActions == null ||
+            context.AttackActions.Count == 0)
+        {
+            return null;
+        }
+
+        if (basicAttack != null &&
+            ContainsAttack(context.AttackActions, basicAttack))
+        {
+            return basicAttack;
+        }
+
+        if (basicAttack != null)
+        {
+            Debug.LogWarning(
+                $"[{name}] 配置的 BasicAttack 不在当前动作序列中，已重新解析。");
+        }
+
+        MonsterAttackActionBase resolvedAttack = null;
+        bool foundMultipleAttacks = false;
+        foreach (MonsterAttackActionBase attack in context.AttackActions)
+        {
+            if (attack == null)
+            {
+                continue;
+            }
+
+            if (resolvedAttack == null)
+            {
+                resolvedAttack = attack;
+                continue;
+            }
+
+            if (resolvedAttack != attack)
+            {
+                foundMultipleAttacks = true;
+                break;
             }
         }
 
-        return 0;
+        if (resolvedAttack == null)
+        {
+            return null;
+        }
+
+        basicAttack = resolvedAttack;
+        if (foundMultipleAttacks)
+        {
+            Debug.LogWarning(
+                $"[{name}] 当前动作序列存在多个攻击但未配置 BasicAttack，" +
+                $"已使用 {basicAttack.name}。");
+        }
+
+        return basicAttack;
+    }
+
+    private static bool ContainsAttack(
+        IReadOnlyList<MonsterAttackActionBase> attacks,
+        MonsterAttackActionBase target)
+    {
+        if (attacks == null || target == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < attacks.Count; i++)
+        {
+            if (attacks[i] == target)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int GetMovementSteps(
@@ -281,11 +354,6 @@ public class MonsterCombatPlannerAction : MonsterActionBase
         if (candidate.TargetHate != currentBest.TargetHate)
         {
             return candidate.TargetHate > currentBest.TargetHate;
-        }
-
-        if (candidate.AttackPriority != currentBest.AttackPriority)
-        {
-            return candidate.AttackPriority > currentBest.AttackPriority;
         }
 
         bool candidateStays =
@@ -340,11 +408,6 @@ public class MonsterCombatPlannerAction : MonsterActionBase
             return candidate.TargetHate > currentBest.TargetHate;
         }
 
-        if (candidate.AttackPriority != currentBest.AttackPriority)
-        {
-            return candidate.AttackPriority > currentBest.AttackPriority;
-        }
-
         if (candidate.MovementSteps != currentBest.MovementSteps)
         {
             return candidate.MovementSteps < currentBest.MovementSteps;
@@ -377,7 +440,6 @@ public class MonsterCombatPlannerAction : MonsterActionBase
         public MonsterAttackActionBase Attack;
         public MonsterTarget Target;
         public CellManager Destination;
-        public int AttackPriority;
         public int TargetHate;
         public int AttackDistance;
         public int MovementSteps;

@@ -48,6 +48,11 @@ public class CardManager : MonoBehaviour
     public CellManager playStartCell { get; private set; }
 
     public event Action<int, int> OnPileCountChanged;
+    /// <summary>
+    /// 一张牌已通过费用与阶段校验，即将开始结算。
+    /// 第二个参数是该牌打出前的本回合出牌数。
+    /// </summary>
+    public static event Action<CardData, int> CardPlayed;
 
     private int cardsPlayedThisTurn;
     public bool IsDealingCards =>
@@ -396,7 +401,10 @@ public class CardManager : MonoBehaviour
             return;
         }
 
+        int cardsPlayedBeforeThisCard = cardsPlayedThisTurn;
         cardsPlayedThisTurn++;
+        CardPlayed?.Invoke(card, cardsPlayedBeforeThisCard);
+
         bool hasExtraEffects = card.extraEffects != null && card.extraEffects.Count > 0;
         bool cardHasAbility = AbilityCore.HasAbilityEffect(card);
 

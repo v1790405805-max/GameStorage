@@ -408,6 +408,15 @@ public class CellManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 立即移除指定怪物对该格的占用。死亡动画期间对象仍保持激活，
+    /// 因此不能只依赖 OnTriggerExit / 失活清理。
+    /// </summary>
+    public bool RemoveMonsterInside(MonsterIdentityManager monster)
+    {
+        return monster != null && monstersInside.Remove(monster);
+    }
+
+    /// <summary>
     /// 清理已销毁或已被禁用的怪物引用。
     /// 死亡怪物会执行 SetActive(false)，但禁用的 Collider 不保证触发 OnTriggerExit。
     /// </summary>

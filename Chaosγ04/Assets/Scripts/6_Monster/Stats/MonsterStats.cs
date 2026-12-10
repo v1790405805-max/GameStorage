@@ -40,24 +40,41 @@ public class MonsterStats : MonoBehaviour, IDamageable
         return Mathf.Max(0, baseDamage + attackBuff);
     }
 
+    public bool IsDead => isDead;
+
     // 怪物死亡事件（供战斗结算器监听）
+    public event Action<MonsterStats> Died;
     public static event Action OnAnyMonsterDied;
     public static event Action<MonsterIdentityManager> PlayerAttackedMonster;
 
     private MonsterHateSystem hateSystem;
     private UniversalHitFlash hitFlash;
+    private MonsterDeathController deathController;
+    private bool isDead;
 
     private void Awake()
     {
         // 游戏一开始，立即给当前血量赋最大值
         currentHp = maxHp;
+        isDead = false;
 
         // 自动获取挂在怪物身上的受击闪红组件
         hitFlash = GetComponent<UniversalHitFlash>();
+
+        deathController = GetComponent<MonsterDeathController>();
+        if (deathController == null)
+        {
+            deathController = gameObject.AddComponent<MonsterDeathController>();
+        }
     }
 
     private void OnEnable()
     {
+        if (currentHp > 0)
+        {
+            isDead = false;
+        }
+
         WhenDogLairDestroyed.EnsureOn(gameObject);
     }
 
@@ -114,6 +131,13 @@ public class MonsterStats : MonoBehaviour, IDamageable
     /// </summary>
     public void KillInstantly()
     {
+        if (isDead)
+        {
+            return;
+        }
+
+        currentHp = 0;
+        GetComponentInChildren<MonsterInfoUI>()?.UpdateHpDisplay(currentHp, maxHp);
         Die(playerAttributed: true);
     }
 
@@ -192,6 +216,12 @@ public class MonsterStats : MonoBehaviour, IDamageable
 
     private void Die(bool playerAttributed)
     {
+        if (isDead)
+        {
+            return;
+        }
+
+        isDead = true;
         Debug.Log($"[{gameObject.name}] 死亡！");
 
         WhenDogLairDestroyed.MarkDestroyed(gameObject);
@@ -202,10 +232,16 @@ public class MonsterStats : MonoBehaviour, IDamageable
             RunDataManager.Instance.totalKills += 1;
         }
 
-        // 触发死亡事件
+        // 触发实例死亡表现事件
+        Died?.Invoke(this);
+
+        // 触发全局死亡事件
         OnAnyMonsterDied?.Invoke();
 
-        // 不要直接 Destroy，改为隐藏物体，支持 SL 读档恢复
-        gameObject.SetActive(false);
+        // 没有死亡表现控制器时保留旧的立即隐藏行为。
+        if (deathController == null || !deathController.IsHandlingDeath)
+        {
+            gameObject.SetActive(false);
+        }
     }
 }

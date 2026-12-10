@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 public sealed class MonsterCombatPlan
 {
+    public MonsterAttackActionBase PlannedAttack { get; set; }
     public MonsterAttackActionBase SelectedAttack { get; set; }
     public MonsterTarget Target { get; set; }
     public CellManager MoveDestination { get; set; }
@@ -25,6 +26,7 @@ public sealed class MonsterActionContext
     public MonsterMoveAction MoveAction { get; }
     public IReadOnlyList<MonsterAttackActionBase> AttackActions { get; }
     public MonsterCombatPlan CombatPlan { get; set; }
+    public MonsterAttackActionBase ActiveAttack { get; set; }
     public MonsterWarnAction WarnAction { get; }
     public bool IsPatrolling { get; set; }
     public CellManager PatrolDestination { get; set; }

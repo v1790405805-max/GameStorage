@@ -6,9 +6,8 @@ using UnityEngine;
 /// 受到的伤害减免 damageReduction。
 /// 判定完全基于地图网格坐标系统（GridManager 的 XZ 坐标），不依赖世界坐标 Position：
 /// - 攻击方向：攻击者所在格 XZ − 玩家所在格 XZ（怪物攻击必为正交相邻单格，方向为标准化 ±1/0）
-/// - 玩家朝向：CombatStatsManager 记录的 Horizontal/Vertical（Animator 参数，标准化 ±1）
-/// 换算为网格方向：Horizontal/Vertical → ( (H+V)/2, (H−V)/2 )，即
-/// (1,1)→+x，(-1,-1)→-x，(1,-1)→+z，(-1,1)→-z
+/// - 玩家朝向：PlayerOrientationController 记录的逻辑网格方向 Orientation
+    /// Horizontal/Vertical 仅用于 2D 表现，不参与朝向判断。
 /// 所有参数均为标准化整数，正面判定采用精确相等比较，无需角度/点积计算。
 ///
 /// 【职责边界】本类是"伤害减免运算"的唯一入口：任何攻击要对玩家结算伤害，
@@ -104,11 +103,15 @@ public class PlayerOrientationDamageController : MonoBehaviour
     public bool IsAttackFromFront(Vector2Int attackerGrid)
     {
         Vector2Int attackDir = GetAttackDirectionGrid(attackerGrid);
-        Vector2Int facing = GetPlayerFacingGrid();
+        Vector2Int orientation = GetPlayerOrientation();
 
-        if (attackDir == Vector2Int.zero || facing == Vector2Int.zero) return false;
+        if (attackDir == Vector2Int.zero ||
+            orientation == Vector2Int.zero)
+        {
+            return false;
+        }
 
-        return attackDir == facing;
+        return attackDir == orientation;
     }
 
     /// <summary>根据受击网格方向返回伤害倍率：正面 = 1 - damageReduction，其余 = 1。</summary>
@@ -139,23 +142,31 @@ public class PlayerOrientationDamageController : MonoBehaviour
     }
 
     /// <summary>
-    /// 将 CombatStatsManager 记录的 (Horizontal, Vertical) 朝向换算为网格 XZ 方向（标准化整数）。
+    /// 优先读取 PlayerOrientationController 的逻辑网格朝向。
     /// 映射：(1,1)→+x，(-1,-1)→-x，(1,-1)→+z，(-1,1)→-z。
     ///
-    /// CombatStatsManager 每帧都会自动从 Animator 同步 Horizontal/Vertical，
-    /// 因此这里读到的始终是玩家当前的实时朝向，无需在此处额外触发同步。
+    /// 控制器缺失时读取 CombatStatsManager 中同一份 Orientation 数据。
     /// </summary>
-    private Vector2Int GetPlayerFacingGrid()
+    private Vector2Int GetPlayerOrientation()
     {
+        PlayerOrientationController orientationController =
+            PlayerOrientationController.Instance;
+        if (orientationController != null &&
+            OrientationCore.TryNormalize(
+                orientationController.Orientation,
+                out Vector2Int orientation))
+        {
+            return orientation;
+        }
+
         if (stats == null)
             stats = CombatStatsManager.Instance;
         if (stats == null) return Vector2Int.zero;
 
-        int h = Mathf.RoundToInt(stats.Horizontal);
-        int v = Mathf.RoundToInt(stats.Vertical);
-
-        if (h == 0 && v == 0) return Vector2Int.zero;
-
-        return new Vector2Int((h + v) / 2, (h - v) / 2);
+        return OrientationCore.TryNormalize(
+            stats.Orientation,
+            out Vector2Int statsOrientation)
+            ? statsOrientation
+            : Vector2Int.zero;
     }
 }

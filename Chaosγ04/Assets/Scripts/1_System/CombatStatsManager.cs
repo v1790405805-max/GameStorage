@@ -121,8 +121,7 @@ public class TurnStartSnapshotData
     public List<CardData> specialCards = new List<CardData>();
     public Vector3 playerPosition;
     public Quaternion playerRotation;
-    public float horizontal;
-    public float vertical;
+    public Vector2Int orientation;
     public List<MonsterStateSnapshot> monsters = new List<MonsterStateSnapshot>();
 }
 
@@ -170,7 +169,8 @@ public class CombatStatsManager : MonoBehaviour
     [SerializeField] private int usedActionPointCount;
     public int UsedActionPointCount => usedActionPointCount;
 
-    [Header("玩家朝向（Animator 参数，Tag=Player）")]
+    [Header("玩家朝向（Orientation 为网格逻辑方向；H/V 为 2D 表现）")]
+    public Vector2Int Orientation { get; private set; }
     public float Horizontal;
     public float Vertical;
 
@@ -184,8 +184,7 @@ public class CombatStatsManager : MonoBehaviour
     public List<CardData> savedDiscardPile = new List<CardData>();
     public List<CardData> savedExhaustPile = new List<CardData>();
     public TurnStartSnapshotData savedTurnStartSnapshot;
-    public float savedHorizontal;
-    public float savedVertical;
+    public Vector2Int savedOrientation;
     public int savedSturdy;
     public int savedComboCount;
 
@@ -212,16 +211,6 @@ public class CombatStatsManager : MonoBehaviour
     private void OnApplicationQuit() => _isQuitting = true;
     private void OnDestroy() { if (_instance == this) _isQuitting = true; }
 
-    /// <summary>
-    /// Horizontal/Vertical 是判定"正面接敌"要用到的关键实时数值，
-    /// 不能只在存档时才更新一次——每帧从 Tag=Player 的 Animator
-    /// 同步一次，保证任何时刻读取到的都是玩家当前的真实朝向。
-    /// </summary>
-    private void Update()
-    {
-        CapturePlayerFacing();
-    }
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void AutoInitialize() { _ = Instance; }
 
@@ -234,8 +223,10 @@ public class CombatStatsManager : MonoBehaviour
         savedSturdy = 0;
         savedComboCount = 0;
         PlayerBuffManager.Instance?.ResetForNewLevel();
+        Orientation = Vector2Int.zero;
         Horizontal = 0f;
         Vertical = 0f;
+        savedOrientation = Vector2Int.zero;
         hasSavedGame = false;
         savedTurnStartSnapshot = null;
         ResetUsedActionPointCount();
@@ -244,27 +235,67 @@ public class CombatStatsManager : MonoBehaviour
     }
 
     // ===================================================================
-    // 玩家朝向（Animator Horizontal/Vertical）记录与恢复
+    // 玩家朝向（Orientation 为逻辑方向，Animator H/V 为 2D 表现）
     // ===================================================================
 
     /// <summary>
-    /// 从 Tag=Player 物体上的 Animator 读取 Horizontal/Vertical 朝向参数，存入临时属性。
+    /// 将当前逻辑朝向同步到存档字段和 2D Animator。
     /// </summary>
-    public void CapturePlayerFacing()
+    public void SetPlayerOrientation(Vector2Int value)
     {
-        Animator animator = GetPlayerAnimator();
-        if (animator == null) return;
-        Horizontal = animator.GetFloat("Horizontal");
-        Vertical = animator.GetFloat("Vertical");
+        if (!OrientationCore.TryNormalize(value, out Vector2Int orientation))
+        {
+            Orientation = Vector2Int.zero;
+            Horizontal = 0f;
+            Vertical = 0f;
+            ApplyPlayerOrientationToAnimator();
+            return;
+        }
+
+        Orientation = orientation;
+        OrientationCore.ToAnimator(
+            orientation,
+            out Horizontal,
+            out Vertical);
+        ApplyPlayerOrientationToAnimator();
     }
 
     /// <summary>
-    /// 将临时属性中记录的 Horizontal/Vertical 朝向参数写回 Tag=Player 物体上的 Animator。
+    /// 显式同步一次朝向。运行时应由 PlayerOrientationController 驱动，
+    /// 不再每帧从 Animator 反向读取表现数据。
     /// </summary>
-    public void RestorePlayerFacing()
+    public void CapturePlayerOrientation()
+    {
+        if (PlayerOrientationController.Instance != null)
+        {
+            SetPlayerOrientation(PlayerOrientationController.Instance.Orientation);
+        }
+    }
+
+    /// <summary>
+    /// 从同一份 Orientation 数据恢复逻辑朝向和表现。
+    /// </summary>
+    public void RestorePlayerOrientation(Vector2Int orientation)
+    {
+        if (PlayerOrientationController.Instance != null)
+        {
+            PlayerOrientationController.Instance.SetOrientation(orientation);
+            return;
+        }
+
+        SetPlayerOrientation(orientation);
+    }
+
+    private void ApplyPlayerOrientationToAnimator()
     {
         Animator animator = GetPlayerAnimator();
-        if (animator == null) return;
+        if (animator == null ||
+            !OrientationCore.HasFloatParameter(animator, "Horizontal") ||
+            !OrientationCore.HasFloatParameter(animator, "Vertical"))
+        {
+            return;
+        }
+
         animator.SetFloat("Horizontal", Horizontal);
         animator.SetFloat("Vertical", Vertical);
     }
@@ -389,6 +420,21 @@ public class CombatStatsManager : MonoBehaviour
         TriggerStatsChanged();
     }
 
+    /// <summary>
+    /// 战斗规则强制清空行动力。该清零不计入“已消耗行动点”，
+    /// 因此不会触发依赖主动移动消耗的效果。
+    /// </summary>
+    public void ClearActionPoint()
+    {
+        if (currentActionPoint == 0)
+        {
+            return;
+        }
+
+        currentActionPoint = 0;
+        TriggerStatsChanged();
+    }
+
     #endregion
 
     /// <summary>
@@ -409,8 +455,7 @@ public class CombatStatsManager : MonoBehaviour
             savedDiscardPile.Clear();
             savedExhaustPile.Clear();
             savedTurnStartSnapshot = null;
-            savedHorizontal = 0f;
-            savedVertical = 0f;
+            savedOrientation = Vector2Int.zero;
             savedSturdy = 0;
             savedComboCount = 0;
             PlayerBuffManager.Instance?.ResetForNewLevel();
@@ -422,10 +467,9 @@ public class CombatStatsManager : MonoBehaviour
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null) savedPlayerPosition = playerObj.transform.root.position;
 
-        // 记录玩家当前朝向（Animator Horizontal/Vertical），供继续游戏时恢复
-        CapturePlayerFacing();
-        savedHorizontal = Horizontal;
-        savedVertical = Vertical;
+        // 只保存逻辑朝向，H/V 始终由 Orientation 派生。
+        CapturePlayerOrientation();
+        savedOrientation = Orientation;
         savedSturdy = PlayerBuffManager.Instance != null
             ? PlayerBuffManager.Instance.Sturdy
             : 0;

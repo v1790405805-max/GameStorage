@@ -63,6 +63,10 @@ public class MapInspector : MonoBehaviour
     [Tooltip("退出地图模式时相机聚焦的目标。留空时只恢复正交尺寸，不改变焦点。")]
     public Transform battleFocusTarget;
 
+    [Header("--- 7. 进入场景自动聚焦 ---")]
+    [Tooltip("进入场景时自动将镜头聚焦到玩家所在格一次。")]
+    [SerializeField] private bool focusPlayerOnSceneEnter = true;
+
 
     // 内部状态缓存
     private Vector2 originalHandPos;
@@ -115,6 +119,13 @@ public class MapInspector : MonoBehaviour
     IEnumerator Start()
     {
         EnsureBoundsOrigin();
+
+        // MapInspector 的执行顺序为 100，此时玩家和回合系统已完成 Start 初始化。
+        if (focusPlayerOnSceneEnter)
+        {
+            FocusOnPlayerCell(0f);
+        }
+
         yield return new WaitForEndOfFrame();
         EnsureUICached();
         EnsureBoundsOrigin();
@@ -473,6 +484,12 @@ public class MapInspector : MonoBehaviour
             : targetWorldPos;
 
         cam.DOKill();
+        if (duration <= 0f)
+        {
+            cam.localPosition = targetLocalPos;
+            return;
+        }
+
         cam.DOLocalMove(targetLocalPos, duration).SetEase(Ease.OutCubic);
     }
 

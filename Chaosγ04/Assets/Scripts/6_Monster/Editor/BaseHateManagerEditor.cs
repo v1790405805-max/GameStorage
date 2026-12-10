@@ -129,6 +129,12 @@ public sealed class BaseHateManagerEditor : Editor
             options.Add(new FactionOption(BaseHateManager.HateFaction.Crocodile, "Crocodile"));
         }
 
+        if (identity == null ||
+            identity.faction != MonsterIdentityManager.MonsterFaction.Robot)
+        {
+            options.Add(new FactionOption(BaseHateManager.HateFaction.Robot, "Robot"));
+        }
+
         return options;
     }
 
