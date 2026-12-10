@@ -13,7 +13,8 @@ public sealed class BaseHateManager : MonoBehaviour
     {
         Player = 0,
         Dog = 1,
-        Crocodile = 2
+        Crocodile = 2,
+        Robot = 3
     }
 
     [Serializable]
@@ -60,10 +61,17 @@ public sealed class BaseHateManager : MonoBehaviour
 
     public int GetHate(MonsterIdentityManager.MonsterFaction faction)
     {
-        HateFaction targetFaction = faction == MonsterIdentityManager.MonsterFaction.Dog
-            ? HateFaction.Dog
-            : HateFaction.Crocodile;
-        return GetHate(targetFaction);
+        switch (faction)
+        {
+            case MonsterIdentityManager.MonsterFaction.Dog:
+                return GetHate(HateFaction.Dog);
+            case MonsterIdentityManager.MonsterFaction.Crocodile:
+                return GetHate(HateFaction.Crocodile);
+            case MonsterIdentityManager.MonsterFaction.Robot:
+                return GetHate(HateFaction.Robot);
+            default:
+                return 0;
+        }
     }
 
     public int GetPlayerHate()
@@ -74,10 +82,22 @@ public sealed class BaseHateManager : MonoBehaviour
     public bool IsSelfFaction(HateFaction faction)
     {
         MonsterIdentityManager identity = GetComponent<MonsterIdentityManager>();
-        return identity != null &&
-               faction == (identity.faction == MonsterIdentityManager.MonsterFaction.Dog
-                   ? HateFaction.Dog
-                   : HateFaction.Crocodile);
+        if (identity == null)
+        {
+            return false;
+        }
+
+        switch (identity.faction)
+        {
+            case MonsterIdentityManager.MonsterFaction.Dog:
+                return faction == HateFaction.Dog;
+            case MonsterIdentityManager.MonsterFaction.Crocodile:
+                return faction == HateFaction.Crocodile;
+            case MonsterIdentityManager.MonsterFaction.Robot:
+                return faction == HateFaction.Robot;
+            default:
+                return false;
+        }
     }
 
     private void Reset()

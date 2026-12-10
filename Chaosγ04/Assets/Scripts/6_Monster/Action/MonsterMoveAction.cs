@@ -26,8 +26,15 @@ public class MonsterMoveAction : MonsterActionBase
     [Header("移动动画控制")]
     public Animator monsterAnimator;
     public string moveBoolName = "Move";
+    public string moveStateName = "Move";
     public string horizontalFloatName = "Horizontal";
     public string verticalFloatName = "Vertical";
+
+    [Header("3D 朝向表现")]
+    [Tooltip("独立的模型父节点；2D 模型留空")]
+    public Transform visualRoot3D;
+    [Tooltip("模型原生 forward 不是 +Z 时使用的 Y 轴角度补偿")]
+    public float modelForwardOffsetYaw = 0f;
 
     private MonsterIdentityManager selfIdentity;
     private MonsterHateSystem hateSystem;
@@ -51,6 +58,11 @@ public class MonsterMoveAction : MonsterActionBase
         if (monsterAnimator == null)
         {
             monsterAnimator = GetComponent<Animator>();
+        }
+
+        if (string.IsNullOrEmpty(moveStateName))
+        {
+            moveStateName = "Move";
         }
     }
 
@@ -197,7 +209,6 @@ public class MonsterMoveAction : MonsterActionBase
 
         List<CellManager> actualPath = path.GetRange(0, actualSteps + 1);
 
-        SetMoveAnimationState(true);
         moveCoroutine = StartCoroutine(MoveRoutine(actualPath, null));
     }
 
@@ -234,7 +245,6 @@ public class MonsterMoveAction : MonsterActionBase
 
         List<CellManager> actualPath =
             path.GetRange(0, actualSteps + 1);
-        SetMoveAnimationState(true);
         moveCoroutine = StartCoroutine(MoveRoutine(actualPath, faceTarget));
     }
 
@@ -292,7 +302,6 @@ public class MonsterMoveAction : MonsterActionBase
         int actualSteps = Mathf.Min(Mobility, targetIndexInPath);
         List<CellManager> actualPath = path.GetRange(0, actualSteps + 1);
 
-        SetMoveAnimationState(true);
         moveCoroutine = StartCoroutine(MoveRoutine(actualPath, target.Cell));
     }
 
@@ -400,6 +409,7 @@ public class MonsterMoveAction : MonsterActionBase
     private IEnumerator MoveRoutine(List<CellManager> path, CellManager faceTarget)
     {
         MonsterIsMoving = true;
+        SetMoveAnimationState(true);
         CellManager reachedCell = path[0];
 
         for (int i = 1; i < path.Count; i++)
@@ -477,49 +487,63 @@ public class MonsterMoveAction : MonsterActionBase
 
     private void UpdateDirectionAnimation(CellManager current, CellManager next)
     {
-        if (monsterAnimator == null || current == null || next == null)
+        if (current == null || next == null)
         {
             return;
         }
 
         var (curX, curZ) = gridManager.GetCellGridPosition(current);
         var (nextX, nextZ) = gridManager.GetCellGridPosition(next);
-        int deltaX = nextX - curX;
-        int deltaY = nextZ - curZ;
-
-        float h = 0f;
-        float v = 0f;
-
-        if (deltaX < 0)
+        Vector2Int orientation = OrientationCore.ToCardinal(
+            new Vector2Int(nextX - curX, nextZ - curZ));
+        if (!OrientationCore.IsCardinal(orientation))
         {
-            h = -1f;
-            v = -1f;
-        }
-        else if (deltaX > 0)
-        {
-            h = 1f;
-            v = 1f;
-        }
-        else if (deltaY < 0)
-        {
-            h = -1f;
-            v = 1f;
-        }
-        else if (deltaY > 0)
-        {
-            h = 1f;
-            v = -1f;
+            return;
         }
 
-        monsterAnimator.SetFloat(horizontalFloatName, h);
-        monsterAnimator.SetFloat(verticalFloatName, v);
+        if (monsterAnimator != null &&
+            OrientationCore.HasFloatParameter(
+                monsterAnimator,
+                horizontalFloatName) &&
+            OrientationCore.HasFloatParameter(
+                monsterAnimator,
+                verticalFloatName))
+        {
+            OrientationCore.ToAnimator(
+                orientation,
+                out float horizontal,
+                out float vertical);
+            monsterAnimator.SetFloat(horizontalFloatName, horizontal);
+            monsterAnimator.SetFloat(verticalFloatName, vertical);
+        }
+
+        if (visualRoot3D != null)
+        {
+            float yaw = OrientationCore.ToWorldYaw(
+                orientation,
+                modelForwardOffsetYaw);
+            visualRoot3D.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        }
     }
 
     private void SetMoveAnimationState(bool isMoving)
     {
-        if (monsterAnimator != null)
+        if (monsterAnimator == null ||
+            !monsterAnimator.isActiveAndEnabled ||
+            monsterAnimator.runtimeAnimatorController == null)
+        {
+            return;
+        }
+
+        if (OrientationCore.HasBoolParameter(monsterAnimator, moveBoolName))
         {
             monsterAnimator.SetBool(moveBoolName, isMoving);
+        }
+
+        if (isMoving && !string.IsNullOrEmpty(moveStateName))
+        {
+            monsterAnimator.Play(moveStateName, 0, 0f);
+            monsterAnimator.Update(0f);
         }
     }
 

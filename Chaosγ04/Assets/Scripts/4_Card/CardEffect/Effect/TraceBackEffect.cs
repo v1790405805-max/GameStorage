@@ -112,21 +112,12 @@ public class TraceBackEffect : CardEffectCore
     {
         Transform playerRoot = player.transform.root;
         Quaternion originalRotation = playerRoot.rotation;
-        Animator animator = player.GetComponentInChildren<Animator>();
-        float originalHorizontal = animator != null ? animator.GetFloat("Horizontal") : 0f;
-        float originalVertical = animator != null ? animator.GetFloat("Vertical") : 0f;
 
         Vector3 destinationPosition = destinationCell.transform.position;
         destinationPosition.x -= gridManager.cellOffset.x;
         destinationPosition.z -= gridManager.cellOffset.z;
         playerRoot.position = destinationPosition;
         playerRoot.rotation = originalRotation;
-
-        if (animator != null)
-        {
-            animator.SetFloat("Horizontal", originalHorizontal);
-            animator.SetFloat("Vertical", originalVertical);
-        }
 
         moveController.SyncCellPosition(destinationCell);
     }

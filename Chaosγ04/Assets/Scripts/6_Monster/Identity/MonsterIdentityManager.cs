@@ -5,18 +5,19 @@ using UnityEngine.Serialization;
 /// <summary>
 /// 所有怪物的身份与阵营数据。
 /// 负责定义怪物阵营、生成唯一 ID，并在启用时向 MonsterIdentitySystem 注册/注销。
-/// 当前只有 Dog 和 Crocodile 两个怪物阵营，具体敌对关系由 Hostile Flags 配置。
+/// 当前包含 Dog、Crocodile 和 Robot 三个怪物阵营，具体敌对关系由 Hostile Flags 配置。
 /// </summary>
 public class MonsterIdentityManager : MonoBehaviour
 {
     public enum MonsterFaction
     {
         Dog = 0,
-        Crocodile = 1
+        Crocodile = 1,
+        Robot = 2
     }
 
     /// <summary>
-    /// 可参与敌对关系的阵营集合，包含两个怪物阵营和玩家。
+    /// 可参与敌对关系的阵营集合，包含所有怪物阵营和玩家。
     /// 与 CardData.effectFlags 一样使用位标志，便于在 Inspector 中多选。
     /// </summary>
     [Flags]
@@ -25,7 +26,8 @@ public class MonsterIdentityManager : MonoBehaviour
         None = 0,
         Dog = 1 << 0,
         Crocodile = 1 << 1,
-        Player = 1 << 2
+        Player = 1 << 2,
+        Robot = 1 << 3
     }
 
     [Header("怪物基础信息")]
@@ -36,7 +38,7 @@ public class MonsterIdentityManager : MonoBehaviour
     [Tooltip("业务层唯一标识，格式为 类型_序号（如 Skeleton_1），由MonsterSystem在注册时自动生成，无需手动填写。")]
     public string monsterId;
 
-    [Tooltip("仅 Dog 阵营有效。勾选后，该怪物会被识别为狗首领；Crocodile 会自动清除此标记。")]
+    [Tooltip("仅 Dog 阵营有效。勾选后，该怪物会被识别为狗首领；其他阵营会自动清除此标记。")]
     [SerializeField]
     private bool isDogLeader = false;
 
@@ -44,7 +46,8 @@ public class MonsterIdentityManager : MonoBehaviour
     [Tooltip("勾选后的阵营是本怪物的敌对阵营。当前怪物自身阵营会由编辑器锁定，不能勾选。")]
     [SerializeField]
     private HostileFactionFlags hostileFactions =
-        HostileFactionFlags.Dog | HostileFactionFlags.Crocodile | HostileFactionFlags.Player;
+        HostileFactionFlags.Dog | HostileFactionFlags.Crocodile |
+        HostileFactionFlags.Player | HostileFactionFlags.Robot;
 
     [Header("水面通行")]
     [Tooltip("允许该怪物进入并停留在水面格。")]
@@ -53,6 +56,14 @@ public class MonsterIdentityManager : MonoBehaviour
 
     [SerializeField, HideInInspector]
     private bool hostileFactionsInitialized;
+
+    [SerializeField, HideInInspector]
+    private MonsterFaction hostileFactionsConfiguredForFaction = MonsterFaction.Dog;
+
+    [SerializeField, HideInInspector]
+    private int hostileFactionMaskVersion;
+
+    private const int CurrentHostileFactionMaskVersion = 1;
 
     public bool CanTraverseWater => canTraverseWater;
     public HostileFactionFlags HostileFactions => hostileFactions;
@@ -69,6 +80,8 @@ public class MonsterIdentityManager : MonoBehaviour
                 return HostileFactionFlags.Dog;
             case MonsterFaction.Crocodile:
                 return HostileFactionFlags.Crocodile;
+            case MonsterFaction.Robot:
+                return HostileFactionFlags.Robot;
             default:
                 return HostileFactionFlags.None;
         }
@@ -122,9 +135,10 @@ public class MonsterIdentityManager : MonoBehaviour
 
     private void Reset()
     {
-        hostileFactions =
-            HostileFactionFlags.Dog | HostileFactionFlags.Crocodile | HostileFactionFlags.Player;
+        hostileFactions = GetDefaultHostileFactions();
         hostileFactionsInitialized = true;
+        hostileFactionsConfiguredForFaction = faction;
+        hostileFactionMaskVersion = CurrentHostileFactionMaskVersion;
         isDogLeader = false;
         EnsureHostileFactionConfiguration();
         EnsureDogLeaderConfiguration();
@@ -147,7 +161,9 @@ public class MonsterIdentityManager : MonoBehaviour
     /// </summary>
     private void MigrateLegacyFaction()
     {
-        if (faction == MonsterFaction.Dog || faction == MonsterFaction.Crocodile)
+        if (faction == MonsterFaction.Dog ||
+            faction == MonsterFaction.Crocodile ||
+            faction == MonsterFaction.Robot)
         {
             return;
         }
@@ -164,16 +180,49 @@ public class MonsterIdentityManager : MonoBehaviour
     {
         if (!hostileFactionsInitialized)
         {
-            hostileFactions =
-                HostileFactionFlags.Dog | HostileFactionFlags.Crocodile | HostileFactionFlags.Player;
+            hostileFactions = GetDefaultHostileFactions();
             hostileFactionsInitialized = true;
+            hostileFactionsConfiguredForFaction = faction;
+            hostileFactionMaskVersion = CurrentHostileFactionMaskVersion;
+        }
+        else
+        {
+            MigrateHostileFactionMask();
+
+            if (hostileFactionsConfiguredForFaction != faction)
+            {
+                hostileFactions |= GetFactionFlag(hostileFactionsConfiguredForFaction);
+                hostileFactionsConfiguredForFaction = faction;
+            }
         }
 
         hostileFactions &= ~GetFactionFlag(faction);
     }
 
+    private void MigrateHostileFactionMask()
+    {
+        if (hostileFactionMaskVersion >= CurrentHostileFactionMaskVersion)
+        {
+            return;
+        }
+
+        hostileFactions = faction == MonsterFaction.Robot
+            ? GetDefaultHostileFactions()
+            : hostileFactions | HostileFactionFlags.Robot;
+        hostileFactionsConfiguredForFaction = faction;
+        hostileFactionMaskVersion = CurrentHostileFactionMaskVersion;
+    }
+
+    private static HostileFactionFlags GetDefaultHostileFactions()
+    {
+        return HostileFactionFlags.Dog |
+               HostileFactionFlags.Crocodile |
+               HostileFactionFlags.Player |
+               HostileFactionFlags.Robot;
+    }
+
     /// <summary>
-    /// 狗首领标记只在 Dog 阵营有效，阵营为 Crocodile 时强制清除。
+    /// 狗首领标记只在 Dog 阵营有效，其他阵营会强制清除。
     /// </summary>
     public void EnsureDogLeaderConfiguration()
     {

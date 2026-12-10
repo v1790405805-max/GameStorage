@@ -9,7 +9,6 @@ public class MonsterIdentityManagerEditor : Editor
     private SerializedProperty isDogLeaderProperty;
     private SerializedProperty canTraverseWaterProperty;
     private SerializedProperty hostileFactionsProperty;
-    private SerializedProperty hostileFactionsInitializedProperty;
 
     private void OnEnable()
     {
@@ -18,11 +17,14 @@ public class MonsterIdentityManagerEditor : Editor
         isDogLeaderProperty = serializedObject.FindProperty("isDogLeader");
         canTraverseWaterProperty = serializedObject.FindProperty("canTraverseWater");
         hostileFactionsProperty = serializedObject.FindProperty("hostileFactions");
-        hostileFactionsInitializedProperty = serializedObject.FindProperty("hostileFactionsInitialized");
     }
 
     public override void OnInspectorGUI()
     {
+        serializedObject.Update();
+
+        MonsterIdentityManager identity = (MonsterIdentityManager)target;
+        identity.EnsureHostileFactionConfiguration();
         serializedObject.Update();
 
         EditorGUILayout.LabelField("怪物基础信息", EditorStyles.boldLabel);
@@ -63,15 +65,6 @@ public class MonsterIdentityManagerEditor : Editor
         MonsterIdentityManager.HostileFactionFlags flags =
             (MonsterIdentityManager.HostileFactionFlags)hostileFactionsProperty.intValue;
 
-        if (!hostileFactionsInitializedProperty.boolValue)
-        {
-            flags =
-                MonsterIdentityManager.HostileFactionFlags.Dog |
-                MonsterIdentityManager.HostileFactionFlags.Crocodile |
-                MonsterIdentityManager.HostileFactionFlags.Player;
-            hostileFactionsInitializedProperty.boolValue = true;
-        }
-
         MonsterIdentityManager.HostileFactionFlags selfFlag =
             MonsterIdentityManager.GetFactionFlag(selfFaction);
         flags &= ~selfFlag;
@@ -90,6 +83,16 @@ public class MonsterIdentityManagerEditor : Editor
             MonsterIdentityManager.HostileFactionFlags.Crocodile,
             "Crocodile",
             selfFlag == MonsterIdentityManager.HostileFactionFlags.Crocodile);
+
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.BeginHorizontal();
+        GUILayout.Space(EditorGUIUtility.labelWidth);
+
+        flags = DrawFlagToggle(
+            flags,
+            MonsterIdentityManager.HostileFactionFlags.Robot,
+            "Robot",
+            selfFlag == MonsterIdentityManager.HostileFactionFlags.Robot);
 
         flags = DrawFlagToggle(
             flags,

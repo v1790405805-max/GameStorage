@@ -26,6 +26,17 @@ public class PlayerOrientationController : MonoBehaviour
     [Header("角色动画控制器引用")]
     [SerializeField] private Animator characterAnimator;
 
+    [Header("3D 朝向视觉节点（2D 模型留空）")]
+    [Tooltip("独立于玩家逻辑根节点的模型父节点，仅在此节点上应用 Y 轴旋转")]
+    [SerializeField] private Transform visualRoot3D;
+
+    [Tooltip("模型原生 forward 不是 +Z 时使用的 Y 轴角度补偿")]
+    [SerializeField] private float modelForwardOffsetYaw = 0f;
+
+    [Header("初始逻辑朝向")]
+    [Tooltip("新战斗开始时使用的唯一朝向数据；模型表现会据此同步")]
+    [SerializeField] private Vector2Int initialOrientation = new Vector2Int(1, 0);
+
     [Header("朝向按钮（运行时默认隐藏）")]
     [SerializeField] private Button buttonFront;
     [SerializeField] private Button buttonBack;
@@ -84,6 +95,7 @@ public class PlayerOrientationController : MonoBehaviour
     public static PlayerOrientationController Instance { get; private set; }
 
     public bool ButtonsVisible => buttonsVisible;
+    public Vector2Int Orientation { get; private set; }
 
     /// <summary>区分“短按点击”与“长按”的时长（秒）</summary>
     public float LongPressDuration => longPressDuration;
@@ -114,29 +126,33 @@ public class PlayerOrientationController : MonoBehaviour
 
     private void RegisterButtonEvents()
     {
-        // Front: Horizontal = 1, Vertical = 1
+        // Front
         if (buttonFront != null)
-            buttonFront.onClick.AddListener(() => HandleDirectionButtonClicked(1f, 1f));
+            buttonFront.onClick.AddListener(
+                () => HandleDirectionButtonClicked(OrientationCore.Front));
 
-        // Right: Horizontal = 1, Vertical = -1
+        // Right
         if (buttonRight != null)
-            buttonRight.onClick.AddListener(() => HandleDirectionButtonClicked(1f, -1f));
+            buttonRight.onClick.AddListener(
+                () => HandleDirectionButtonClicked(OrientationCore.Right));
 
-        // Back: Horizontal = -1, Vertical = -1
+        // Back
         if (buttonBack != null)
-            buttonBack.onClick.AddListener(() => HandleDirectionButtonClicked(-1f, -1f));
+            buttonBack.onClick.AddListener(
+                () => HandleDirectionButtonClicked(OrientationCore.Back));
 
-        // Left: Horizontal = -1, Vertical = 1
+        // Left
         if (buttonLeft != null)
-            buttonLeft.onClick.AddListener(() => HandleDirectionButtonClicked(-1f, 1f));
+            buttonLeft.onClick.AddListener(
+                () => HandleDirectionButtonClicked(OrientationCore.Left));
 
-        RegisterDirectionHoverEvents(buttonFront, 1f, 1f);
-        RegisterDirectionHoverEvents(buttonRight, 1f, -1f);
-        RegisterDirectionHoverEvents(buttonBack, -1f, -1f);
-        RegisterDirectionHoverEvents(buttonLeft, -1f, 1f);
+        RegisterDirectionHoverEvents(buttonFront, OrientationCore.Front);
+        RegisterDirectionHoverEvents(buttonRight, OrientationCore.Right);
+        RegisterDirectionHoverEvents(buttonBack, OrientationCore.Back);
+        RegisterDirectionHoverEvents(buttonLeft, OrientationCore.Left);
     }
 
-    private void RegisterDirectionHoverEvents(Button button, float horizontal, float vertical)
+    private void RegisterDirectionHoverEvents(Button button, Vector2Int orientation)
     {
         if (button == null)
             return;
@@ -149,7 +165,8 @@ public class PlayerOrientationController : MonoBehaviour
         {
             eventID = EventTriggerType.PointerEnter
         };
-        enterEntry.callback.AddListener(_ => HandleDirectionButtonHoverEntered(horizontal, vertical));
+        enterEntry.callback.AddListener(
+            _ => HandleDirectionButtonHoverEntered(orientation));
 
         EventTrigger.Entry exitEntry = new EventTrigger.Entry
         {
@@ -163,12 +180,12 @@ public class PlayerOrientationController : MonoBehaviour
         directionHoverEntries.Add(exitEntry);
     }
 
-    private void HandleDirectionButtonHoverEntered(float horizontal, float vertical)
+    private void HandleDirectionButtonHoverEntered(Vector2Int orientation)
     {
         if (activeMode != OrientationMode.MoveFacing || moveInProgress || playerMoveController == null)
             return;
 
-        playerMoveController.PreviewMoveFacingDirection(horizontal, vertical);
+        playerMoveController.PreviewMoveOrientation(orientation);
     }
 
     private void HandleDirectionButtonHoverExited()
@@ -179,7 +196,7 @@ public class PlayerOrientationController : MonoBehaviour
         playerMoveController.RestoreMovePreviewDirection();
     }
 
-    private void HandleDirectionButtonClicked(float horizontal, float vertical)
+    private void HandleDirectionButtonClicked(Vector2Int orientation)
     {
         if (directionButtonInputLocked) return;
 
@@ -187,17 +204,17 @@ public class PlayerOrientationController : MonoBehaviour
 
         if (activeMode == OrientationMode.MoveFacing)
         {
-            HandleMoveFacingButtonClicked(horizontal, vertical);
+            HandleMoveFacingButtonClicked(orientation);
             return;
         }
 
-        SetDirectionParameters(horizontal, vertical);
+        SetOrientation(orientation);
         if (hideButtonsRoutine != null)
             StopCoroutine(hideButtonsRoutine);
         hideButtonsRoutine = StartCoroutine(HideButtonsAfterDelay());
     }
 
-    private void HandleMoveFacingButtonClicked(float horizontal, float vertical)
+    private void HandleMoveFacingButtonClicked(Vector2Int orientation)
     {
         if (moveInProgress ||
             playerMoveController == null ||
@@ -220,18 +237,19 @@ public class PlayerOrientationController : MonoBehaviour
             {
                 if (postMoveFacingRoutine != null)
                     StopCoroutine(postMoveFacingRoutine);
-                postMoveFacingRoutine = StartCoroutine(ApplyMoveFacingAfterDelay(horizontal, vertical));
+                postMoveFacingRoutine =
+                    StartCoroutine(ApplyMoveFacingAfterDelay(orientation));
             }
         });
     }
 
-    private IEnumerator ApplyMoveFacingAfterDelay(float horizontal, float vertical)
+    private IEnumerator ApplyMoveFacingAfterDelay(Vector2Int orientation)
     {
         if (postMoveFacingDelay > 0f)
             yield return new WaitForSeconds(postMoveFacingDelay);
 
         postMoveFacingRoutine = null;
-        SetDirectionParameters(horizontal, vertical);
+        SetOrientation(orientation);
     }
 
     private IEnumerator HideButtonsAfterDelay()
@@ -241,12 +259,48 @@ public class PlayerOrientationController : MonoBehaviour
         HideButtons();
     }
 
-    private void SetDirectionParameters(float horizontal, float vertical)
+    public void SetOrientation(Vector2Int orientation)
     {
-        if (characterAnimator != null)
+        if (orientation == Vector2Int.zero)
         {
+            Orientation = Vector2Int.zero;
+            CombatStatsManager.Instance?.SetPlayerOrientation(Vector2Int.zero);
+            ApplyOrientationToView(Vector2Int.zero);
+            return;
+        }
+
+        if (!OrientationCore.TryNormalize(
+                orientation,
+                out Vector2Int normalized))
+        {
+            return;
+        }
+
+        Orientation = normalized;
+        CombatStatsManager.Instance?.SetPlayerOrientation(normalized);
+        ApplyOrientationToView(normalized);
+    }
+
+    public void ApplyOrientationToView(Vector2Int orientation)
+    {
+        if (characterAnimator != null &&
+            OrientationCore.HasFloatParameter(characterAnimator, "Horizontal") &&
+            OrientationCore.HasFloatParameter(characterAnimator, "Vertical"))
+        {
+            OrientationCore.ToAnimator(
+                orientation,
+                out float horizontal,
+                out float vertical);
             characterAnimator.SetFloat(HorizontalHash, horizontal);
             characterAnimator.SetFloat(VerticalHash, vertical);
+        }
+
+        if (visualRoot3D != null)
+        {
+            float yaw = OrientationCore.ToWorldYaw(
+                orientation,
+                modelForwardOffsetYaw);
+            visualRoot3D.localRotation = Quaternion.Euler(0f, yaw, 0f);
         }
     }
 
@@ -269,6 +323,30 @@ public class PlayerOrientationController : MonoBehaviour
     {
         // 常态隐藏：运行时统一收起 4 个按钮，保证进入战斗时不会残留显示
         HideButtons();
+        StartCoroutine(InitializeOrientationRoutine());
+    }
+
+    private IEnumerator InitializeOrientationRoutine()
+    {
+        yield return null;
+
+        CombatStatsManager stats = CombatStatsManager.Instance;
+        if (stats != null &&
+            OrientationCore.TryNormalize(stats.Orientation, out _))
+        {
+            SetOrientation(stats.Orientation);
+            yield break;
+        }
+
+        if (OrientationCore.TryNormalize(
+                initialOrientation,
+                out Vector2Int normalized))
+        {
+            SetOrientation(normalized);
+            yield break;
+        }
+
+        SetOrientation(OrientationCore.Front);
     }
 
     private void Update()

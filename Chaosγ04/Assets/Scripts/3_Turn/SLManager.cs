@@ -28,9 +28,8 @@ public class SLManager : MonoBehaviour, ITurnStateListener
     [SerializeField] private int snapshotSturdy;
     [SerializeField] private int snapshotComboCount;
 
-    // 玩家朝向（Animator 参数）快照
-    [SerializeField] private float snapshotHorizontal;
-    [SerializeField] private float snapshotVertical;
+    // 玩家朝向（唯一逻辑数据）快照
+    [SerializeField] private Vector2Int snapshotOrientation;
 
     // 回合数快照
     [SerializeField] private int snapshotRoundCount;
@@ -125,7 +124,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         var stats = CombatStatsManager.Instance;
         if (stats == null) return;
 
-        stats.CapturePlayerFacing();
+        stats.CapturePlayerOrientation();
         snapshotHP = stats.currentHP;
         snapshotArmor = stats.currentArmor;
         snapshotEnergy = stats.currentEnergy;
@@ -134,8 +133,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotSturdy = PlayerBuffManager.Instance != null
             ? PlayerBuffManager.Instance.Sturdy
             : 0;
-        snapshotHorizontal = stats.Horizontal;
-        snapshotVertical = stats.Vertical;
+        snapshotOrientation = stats.Orientation;
     }
 
     private void CaptureCardState()
@@ -206,8 +204,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         data.specialCards = CloneCardList(snapshotSpecialCards);
         data.playerPosition = snapshotPlayerPosition;
         data.playerRotation = snapshotPlayerRotation;
-        data.horizontal = snapshotHorizontal;
-        data.vertical = snapshotVertical;
+        data.orientation = snapshotOrientation;
         data.monsters = CloneMonsterSnapshotList(snapshotMonsters);
         return data;
     }
@@ -232,8 +229,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotSpecialCards = CloneCardList(data.specialCards);
         snapshotPlayerPosition = data.playerPosition;
         snapshotPlayerRotation = data.playerRotation;
-        snapshotHorizontal = data.horizontal;
-        snapshotVertical = data.vertical;
+        snapshotOrientation = data.orientation;
         snapshotMonsters = CloneMonsterSnapshotList(data.monsters);
 
         if (TurnManager.Instance != null)
@@ -294,9 +290,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         stats.currentEnergy = snapshotEnergy;
         stats.currentActionPoint = snapshotActionPoint;
         stats.RestoreUsedActionPointCount(snapshotUsedActionPointCount);
-        stats.Horizontal = snapshotHorizontal;
-        stats.Vertical = snapshotVertical;
-        stats.RestorePlayerFacing();
+        stats.RestorePlayerOrientation(snapshotOrientation);
         stats.TriggerStatsChanged();
     }
 
@@ -399,8 +393,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotUsedActionPointCount = 0;
         snapshotSturdy = 0;
         snapshotComboCount = 0;
-        snapshotHorizontal = 0f;
-        snapshotVertical = 0f;
+        snapshotOrientation = Vector2Int.zero;
         snapshotHand.Clear();
         snapshotDrawPile.Clear();
         snapshotDiscardPile.Clear();

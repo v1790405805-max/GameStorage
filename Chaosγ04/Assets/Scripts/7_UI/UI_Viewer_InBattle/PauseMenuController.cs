@@ -156,8 +156,8 @@ public class PauseMenuController : MonoBehaviour
             CombatStatsManager.Instance.savedDiscardPile.Clear();
             CombatStatsManager.Instance.savedExhaustPile.Clear();
             CombatStatsManager.Instance.savedTurnStartSnapshot = null;
-            CombatStatsManager.Instance.savedHorizontal = 0f;
-            CombatStatsManager.Instance.savedVertical = 0f;
+            CombatStatsManager.Instance.savedOrientation = Vector2Int.zero;
+
         }
 
         // =====================================================================

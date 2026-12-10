@@ -32,6 +32,10 @@ public enum MonsterTargetSelectMode
 /// </summary>
 public class MonsterAttackAction : MonsterAttackActionBase
 {
+    [Header("攻击标识")]
+    [Tooltip("用于区分不同攻击类型的稳定 ID，例如 Dog_Bite、Crocodile_TailSwipe。")]
+    [SerializeField] private string attackID = string.Empty;
+
     [Header("攻击数值")]
     [Tooltip("本次攻击的基础伤害，最终伤害会叠加 MonsterStats 中的 AttackBuff。")]
     [SerializeField, Min(0)] private int attackDamage = 1;
@@ -45,6 +49,10 @@ public class MonsterAttackAction : MonsterAttackActionBase
     [Tooltip("攻击范围内可选区域的模式。具体目标仍由仇恨系统选出；Aoe / AQuarterCircle / HalfRange 会作用于模式选中的整片区域。")]
     [SerializeField] private MonsterTargetSelectMode targetSelectMode =
         MonsterTargetSelectMode.AnyCell;
+
+    [Header("攻击移动约束")]
+    [Tooltip("勾选后 Planner 禁止怪物在本次攻击前移动，本回合只会在原地行动。")]
+    [SerializeField] private bool blocksMovementBeforeAttack;
 
     [Header("网格引用")]
     [Tooltip("怪物攻击使用的网格管理器。")]
@@ -111,9 +119,12 @@ public class MonsterAttackAction : MonsterAttackActionBase
         }
     }
 
+    public override string AttackID => attackID;
     public int AttackRange => attackRange;
     public MonsterTargetSelectMode TargetSelectMode => targetSelectMode;
     public override int PreferredMaxRange => attackRange;
+    public override bool AllowsMovementBeforeAttack =>
+        !blocksMovementBeforeAttack;
 
     private int BaseAttackDamage => attackDamage;
 
@@ -136,12 +147,20 @@ public class MonsterAttackAction : MonsterAttackActionBase
 
     private void Awake()
     {
+        NormalizeAttackID();
         selfIdentity = GetComponent<MonsterIdentityManager>();
         monsterStats = GetComponent<MonsterStats>();
         hateSystem = MonsterHateSystem.EnsureOn(selfIdentity);
         EnsureGridManager();
         EnsureVisualManager();
     }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        NormalizeAttackID();
+    }
+#endif
 
     private void OnDisable()
     {
@@ -183,6 +202,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
     {
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
+        attackAffectedCells.Clear();
         ResetAttackAnimation();
     }
 
@@ -383,7 +403,6 @@ public class MonsterAttackAction : MonsterAttackActionBase
         }
 
         highlightedAttackRangeCells.Clear();
-        attackAffectedCells.Clear();
     }
 
     private HashSet<CellManager> CalculateAttackBaseRange(
@@ -483,6 +502,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
         suppressedForTurn = false;
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
+        attackAffectedCells.Clear();
         ResetAttackAnimation();
     }
 
@@ -711,6 +731,13 @@ public class MonsterAttackAction : MonsterAttackActionBase
         animator.SetTrigger(triggerHash);
     }
 
+    private void NormalizeAttackID()
+    {
+        attackID = string.IsNullOrWhiteSpace(attackID)
+            ? string.Empty
+            : attackID.Trim();
+    }
+
     private void ResolveAttackDamage()
     {
         if (!gameObject.activeInHierarchy ||
@@ -808,7 +835,9 @@ public class MonsterAttackAction : MonsterAttackActionBase
         else
         {
             Debug.Log(
-                $"[{name}] 攻击命中：玩家 {(shouldHitPlayer ? 1 : 0)} 次，" +
+                $"[{name}] 攻击命中（AttackID: " +
+                $"{(HasAttackID ? AttackID : "未配置")}）：" +
+                $"玩家 {(shouldHitPlayer ? 1 : 0)} 次，" +
                 $"敌对怪物 {hitMonsterCount} 只，模式 {TargetSelectMode}。");
         }
     }
@@ -818,6 +847,7 @@ public class MonsterAttackAction : MonsterAttackActionBase
         base.CancelAction();
         StopAttackRoutine();
         RestoreAttackRangeVisuals();
+        attackAffectedCells.Clear();
         CounterTimeManager.Instance?.CancelPending(this);
 
         ResetAttackAnimation();

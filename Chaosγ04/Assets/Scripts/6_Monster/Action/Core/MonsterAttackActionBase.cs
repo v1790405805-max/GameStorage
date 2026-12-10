@@ -8,7 +8,15 @@ public abstract class MonsterAttackActionBase : MonsterActionBase
     public override MonsterActionExclusionGroup ExclusionGroup =>
         MonsterActionExclusionGroup.Attack;
 
+    /// <summary>
+    /// Stable identifier used to distinguish different kinds of monster attacks.
+    /// </summary>
+    public abstract string AttackID { get; }
+
+    public bool HasAttackID => !string.IsNullOrWhiteSpace(AttackID);
+
     public abstract int PreferredMaxRange { get; }
+    public virtual bool AllowsMovementBeforeAttack => true;
 
     public abstract bool TryEvaluateAttackFrom(
         CellManager originCell,

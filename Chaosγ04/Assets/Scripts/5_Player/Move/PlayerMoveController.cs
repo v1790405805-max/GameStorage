@@ -287,7 +287,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         if (movementPreviewer == null)
             movementPreviewer = gameObject.AddComponent<PlayerMovementPreviewer>();
 
-        movementPreviewer.Initialize(movePreviewPrefab, playerTransform, playerAnimator);
+        movementPreviewer.Initialize(movePreviewPrefab);
     }
 
     public void MoveToTargetGridByCard(Vector2Int targetGrid)
@@ -349,18 +349,9 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             CellManager next = path[i];
             if (cur == null || next == null) continue;
 
-            if (playerAnimator != null)
-            {
-                var (curX, curZ) = visualManager.GridManager.GetCellGridPosition(cur);
-                var (nextX, nextZ) = visualManager.GridManager.GetCellGridPosition(next);
-                int dx = nextX - curX;
-                int dy = nextZ - curZ;
-
-                if (dx < 0) { playerAnimator.SetFloat("Horizontal", -1f); playerAnimator.SetFloat("Vertical", -1f); }
-                else if (dx > 0) { playerAnimator.SetFloat("Horizontal", 1f); playerAnimator.SetFloat("Vertical", 1f); }
-                else if (dy < 0) { playerAnimator.SetFloat("Horizontal", -1f); playerAnimator.SetFloat("Vertical", 1f); }
-                else if (dy > 0) { playerAnimator.SetFloat("Horizontal", 1f); playerAnimator.SetFloat("Vertical", -1f); }
-            }
+            var (curX, curZ) = visualManager.GridManager.GetCellGridPosition(cur);
+            var (nextX, nextZ) = visualManager.GridManager.GetCellGridPosition(next);
+            ApplyPlayerOrientation(nextX - curX, nextZ - curZ);
 
             Vector3 targetPos = next.transform.position;
             Vector3 stepStartPos = playerTransform.position;
@@ -684,9 +675,9 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         MovementPreviewer.Show(targetCell, this);
     }
 
-    public void PreviewMoveFacingDirection(float horizontal, float vertical)
+    public void PreviewMoveOrientation(Vector2Int orientation)
     {
-        MovementPreviewer.PreviewDirection(horizontal, vertical, this);
+        MovementPreviewer.PreviewOrientation(orientation, this);
     }
 
     public void RestoreMovePreviewDirection()
@@ -750,6 +741,40 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
                 worldPos.y += pathHeightOffset;
                 pathLineRenderer.SetPosition(i, worldPos);
             }
+        }
+    }
+
+    private void ApplyPlayerOrientation(int deltaX, int deltaZ)
+    {
+        Vector2Int orientation = OrientationCore.ToCardinal(
+            new Vector2Int(deltaX, deltaZ));
+        if (!OrientationCore.IsCardinal(orientation))
+        {
+            return;
+        }
+
+        if (PlayerOrientationController.Instance != null)
+        {
+            PlayerOrientationController.Instance.SetOrientation(orientation);
+            return;
+        }
+
+        if (CombatStatsManager.Instance != null)
+        {
+            CombatStatsManager.Instance.SetPlayerOrientation(orientation);
+            return;
+        }
+
+        if (playerAnimator != null &&
+            OrientationCore.HasFloatParameter(playerAnimator, "Horizontal") &&
+            OrientationCore.HasFloatParameter(playerAnimator, "Vertical"))
+        {
+            OrientationCore.ToAnimator(
+                orientation,
+                out float horizontal,
+                out float vertical);
+            playerAnimator.SetFloat("Horizontal", horizontal);
+            playerAnimator.SetFloat("Vertical", vertical);
         }
     }
 
@@ -894,18 +919,9 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             CellManager next = path[i];
             if (cur == null || next == null) continue;
 
-            if (playerAnimator != null)
-            {
-                var (curX, curZ) = visualManager.GridManager.GetCellGridPosition(cur);
-                var (nextX, nextZ) = visualManager.GridManager.GetCellGridPosition(next);
-                int dx = nextX - curX;
-                int dy = nextZ - curZ;
-
-                if (dx < 0) { playerAnimator.SetFloat("Horizontal", -1f); playerAnimator.SetFloat("Vertical", -1f); }
-                else if (dx > 0) { playerAnimator.SetFloat("Horizontal", 1f); playerAnimator.SetFloat("Vertical", 1f); }
-                else if (dy < 0) { playerAnimator.SetFloat("Horizontal", -1f); playerAnimator.SetFloat("Vertical", 1f); }
-                else if (dy > 0) { playerAnimator.SetFloat("Horizontal", 1f); playerAnimator.SetFloat("Vertical", -1f); }
-            }
+            var (curX, curZ) = visualManager.GridManager.GetCellGridPosition(cur);
+            var (nextX, nextZ) = visualManager.GridManager.GetCellGridPosition(next);
+            ApplyPlayerOrientation(nextX - curX, nextZ - curZ);
 
             Vector3 targetPos = next.transform.position;
             Vector3 stepStartPos = playerTransform.position;
