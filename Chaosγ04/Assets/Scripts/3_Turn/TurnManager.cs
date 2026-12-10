@@ -165,9 +165,9 @@ public class TurnManager : MonoBehaviour
                     stats.currentArmor = savedData.armor;
                 }
 
-                MonsterAttackCycleAction attackCycle =
-                    targetMonster.GetComponentInChildren<MonsterAttackCycleAction>(true);
-                attackCycle?.RestoreIndex(savedData.attackCycleIndex);
+                MonsterCombatCycleAction combatCycle =
+                    targetMonster.GetComponentInChildren<MonsterCombatCycleAction>(true);
+                combatCycle?.RestoreIndex(savedData.combatCycleIndex);
 
                 unhandledSceneMonsters.Remove(targetMonster);
             }

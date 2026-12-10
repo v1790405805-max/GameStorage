@@ -54,10 +54,10 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     public MonsterActionBase CurrentAction { get; private set; }
     public MonsterCombatPlan CombatPlan =>
         actionContext != null ? actionContext.CombatPlan : null;
-    public MonsterAttackActionBase PresentationIntentAttack =>
-        ResolvePresentationIntentAttack();
+    public IReadOnlyList<MonsterCombatActionBase> PresentationIntentActions =>
+        ResolvePresentationIntentActions();
     public bool IsMoving => CurrentStage == MonsterActionStage.Moving;
-    public bool IsAttacking => CurrentStage == MonsterActionStage.Attacking;
+    public bool IsInCombat => CurrentStage == MonsterActionStage.Combat;
 
     /// <summary>
     /// 请求终止其他动作：其他 ActionManager 的当前序列立即停止，
@@ -76,7 +76,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     private void Awake()
     {
         ResolveReferences();
-        NormalizeSelectedAttackSequence();
+        NormalizeCombatSequence();
         EnsureCombatPlannerActionInSequence();
         EnsureLeaveActionInSequence();
         EnsureWarnActionOrderInSequence();
@@ -185,7 +185,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     {
         isExecuting = true;
         OnSequenceStarted?.Invoke();
-        bool didAttack = false;
+        bool didCombatAction = false;
         bool didMove = false;
 
         if (startDelay > 0f)
@@ -249,10 +249,10 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             // 执行当前动作 (内部调用 OnStart)
             action.StartAction();
 
-            if (action is MonsterAttackActionBase ||
-                action is MonsterSelectedAttackAction)
+            if (action is MonsterCombatActionBase ||
+                action is MonsterSelectedCombatAction)
             {
-                didAttack = true;
+                didCombatAction = true;
             }
 
             // 等待动作内部调用 CompleteAction()
@@ -286,7 +286,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             }
         }
 
-        if (!didAttack &&
+        if (!didCombatAction &&
             !didMove &&
             noActionHoldDuration > 0f)
         {
@@ -320,19 +320,15 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             return true;
         }
 
-        if (action is MonsterAttackActionBase attackAction &&
-            context != null)
+        if (action is MonsterCombatActionBase combatAction &&
+            context != null &&
+            context.ActiveActions != null &&
+            context.ActiveActions.Count > 0 &&
+            !ContainsCombatAction(
+                context.ActiveActions,
+                combatAction))
         {
-            MonsterAttackActionBase selectedAttack =
-                context.ActiveAttack != null
-                    ? context.ActiveAttack
-                    : context.CombatPlan?.PlannedAttack;
-
-            if (selectedAttack != null &&
-                selectedAttack != attackAction)
-            {
-                return true;
-            }
+            return true;
         }
 
         return false;
@@ -352,8 +348,8 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
                 return MonsterActionStage.PlanningCombat;
             case MonsterActionCategory.Movement:
                 return MonsterActionStage.Moving;
-            case MonsterActionCategory.Attack:
-                return MonsterActionStage.Attacking;
+            case MonsterActionCategory.Combat:
+                return MonsterActionStage.Combat;
             default:
                 return MonsterActionStage.OtherAction;
         }
@@ -363,7 +359,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     {
         if (isExecuting) return;
         actionSequence = steps ?? new List<MonsterActionStep>();
-        NormalizeSelectedAttackSequence();
+        NormalizeCombatSequence();
         EnsureCombatPlannerActionInSequence();
         EnsureLeaveActionInSequence();
         EnsureWarnActionOrderInSequence();
@@ -384,7 +380,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             });
         }
 
-        NormalizeSelectedAttackSequence();
+        NormalizeCombatSequence();
         EnsureCombatPlannerActionInSequence();
         EnsureLeaveActionInSequence();
         EnsureWarnActionOrderInSequence();
@@ -683,7 +679,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             return;
         }
 
-        bool hasAttackAction = false;
+        bool hasCombatAction = false;
         MonsterCombatPlannerAction plannerAction = null;
         for (int i = 0; i < actionSequence.Count; i++)
         {
@@ -693,11 +689,11 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
                 continue;
             }
 
-            if (step.action is MonsterAttackActionBase ||
-                step.action is MonsterSelectedAttackAction ||
-                step.action is IMonsterAttackCollectionProvider)
+            if (step.action is MonsterCombatActionBase ||
+                step.action is MonsterSelectedCombatAction ||
+                step.action is IMonsterCombatActionCollectionProvider)
             {
-                hasAttackAction = true;
+                hasCombatAction = true;
             }
 
             if (plannerAction == null &&
@@ -707,7 +703,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             }
         }
 
-        if (!hasAttackAction)
+        if (!hasCombatAction)
         {
             return;
         }
@@ -748,7 +744,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         });
     }
 
-    private void NormalizeSelectedAttackSequence()
+    private void NormalizeCombatSequence()
     {
         if (actionSequence == null)
         {
@@ -756,8 +752,8 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         }
 
         bool sequenceChanged = false;
-        MonsterAttackCycleAction attackCycle = null;
-        MonsterSelectedAttackAction selectedAttackAction = null;
+        MonsterCombatCycleAction combatCycle = null;
+        MonsterSelectedCombatAction selectedCombatAction = null;
         for (int i = 0; i < actionSequence.Count; i++)
         {
             MonsterActionStep step = actionSequence[i];
@@ -766,64 +762,64 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
                 continue;
             }
 
-            if (attackCycle == null &&
-                step.action is MonsterAttackCycleAction cycle)
+            if (combatCycle == null &&
+                step.action is MonsterCombatCycleAction cycle)
             {
-                attackCycle = cycle;
+                combatCycle = cycle;
             }
 
-            if (selectedAttackAction == null &&
-                step.action is MonsterSelectedAttackAction selectedAction)
+            if (selectedCombatAction == null &&
+                step.action is MonsterSelectedCombatAction selectedAction)
             {
-                selectedAttackAction = selectedAction;
+                selectedCombatAction = selectedAction;
             }
         }
 
-        attackCycle ??=
-            GetComponentInChildren<MonsterAttackCycleAction>(true);
-        if (attackCycle == null || !attackCycle.enabled)
+        combatCycle ??=
+            GetComponentInChildren<MonsterCombatCycleAction>(true);
+        if (combatCycle == null || !combatCycle.enabled)
         {
             return;
         }
 
-        if (!IsActionInSequence(attackCycle))
+        if (!IsActionInSequence(combatCycle))
         {
-            int cycleInsertIndex = FindAttackCycleInsertIndex();
+            int cycleInsertIndex = FindCombatCycleInsertIndex();
             actionSequence.Insert(cycleInsertIndex, new MonsterActionStep
             {
-                action = attackCycle
+                action = combatCycle
             });
             sequenceChanged = true;
         }
 
-        if (selectedAttackAction == null)
+        if (selectedCombatAction == null)
         {
-            selectedAttackAction =
-                GetComponent<MonsterSelectedAttackAction>();
-            if (selectedAttackAction == null)
+            selectedCombatAction =
+                GetComponent<MonsterSelectedCombatAction>();
+            if (selectedCombatAction == null)
             {
-                selectedAttackAction =
-                    gameObject.AddComponent<MonsterSelectedAttackAction>();
+                selectedCombatAction =
+                    gameObject.AddComponent<MonsterSelectedCombatAction>();
             }
         }
 
-        selectedAttackAction.SetAttackCycle(attackCycle);
-        if (!IsActionInSequence(selectedAttackAction))
+        selectedCombatAction.SetCombatCycle(combatCycle);
+        if (!IsActionInSequence(selectedCombatAction))
         {
-            int slotInsertIndex = FindSelectedAttackInsertIndex();
+            int slotInsertIndex = FindSelectedCombatInsertIndex();
             actionSequence.Insert(slotInsertIndex, new MonsterActionStep
             {
-                action = selectedAttackAction
+                action = selectedCombatAction
             });
             sequenceChanged = true;
         }
 
-        // AttackCycle 已成为唯一攻击来源，静态序列里不再保留候选攻击。
+        // CombatCycle 是战斗行为的唯一来源，静态序列只保留规划、移动等系统动作。
         for (int i = actionSequence.Count - 1; i >= 0; i--)
         {
             MonsterActionStep step = actionSequence[i];
             if (step != null &&
-                step.action is MonsterAttackActionBase)
+                step.action is MonsterCombatActionBase)
             {
                 actionSequence.RemoveAt(i);
                 sequenceChanged = true;
@@ -833,11 +829,11 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         if (sequenceChanged)
         {
             Debug.Log(
-                $"[{name}] 已将攻击序列归一化为 AttackCycle + SelectedAttackAction。");
+                $"[{name}] 已将战斗序列归一化为 CombatCycle + SelectedCombatActions。");
         }
     }
 
-    private int FindAttackCycleInsertIndex()
+    private int FindCombatCycleInsertIndex()
     {
         for (int i = 0; i < actionSequence.Count; i++)
         {
@@ -849,7 +845,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             }
 
             if (step != null &&
-                step.action is MonsterAttackActionBase)
+                step.action is MonsterCombatActionBase)
             {
                 return i;
             }
@@ -858,7 +854,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         return actionSequence.Count;
     }
 
-    private int FindSelectedAttackInsertIndex()
+    private int FindSelectedCombatInsertIndex()
     {
         int moveIndex = -1;
         int plannerIndex = -1;
@@ -879,65 +875,55 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             {
                 plannerIndex = i;
             }
-            else if (step.action is MonsterAttackCycleAction)
+            else if (step.action is MonsterCombatCycleAction)
             {
                 cycleIndex = i;
             }
         }
 
-        if (moveIndex >= 0)
-        {
-            return moveIndex + 1;
-        }
-
-        if (plannerIndex >= 0)
-        {
-            return plannerIndex + 1;
-        }
-
-        if (cycleIndex >= 0)
-        {
-            return cycleIndex + 1;
-        }
-
-        return actionSequence.Count;
+        int lastSetupIndex = Mathf.Max(
+            moveIndex,
+            Mathf.Max(plannerIndex, cycleIndex));
+        return lastSetupIndex >= 0
+            ? lastSetupIndex + 1
+            : actionSequence.Count;
     }
 
-    private void AppendProvidedAttackActions(
-        List<MonsterAttackActionBase> attackActions)
+    private void AppendProvidedCombatActions(
+        List<MonsterCombatActionBase> combatActions)
     {
-        if (attackActions == null || actionSequence == null)
+        if (combatActions == null || actionSequence == null)
         {
             return;
         }
 
-        HashSet<MonsterAttackActionBase> known =
-            new HashSet<MonsterAttackActionBase>(attackActions);
+        HashSet<MonsterCombatActionBase> known =
+            new HashSet<MonsterCombatActionBase>(combatActions);
         for (int i = 0; i < actionSequence.Count; i++)
         {
             MonsterActionStep step = actionSequence[i];
             if (step == null ||
-                step.action is not IMonsterAttackCollectionProvider provider)
+                step.action is not IMonsterCombatActionCollectionProvider provider)
             {
                 continue;
             }
 
-            IReadOnlyList<MonsterAttackActionBase> providedAttacks =
-                provider.AttackActions;
-            if (providedAttacks == null)
+            IReadOnlyList<MonsterCombatActionBase> providedActions =
+                provider.CombatActions;
+            if (providedActions == null)
             {
                 continue;
             }
 
-            for (int attackIndex = 0;
-                 attackIndex < providedAttacks.Count;
-                 attackIndex++)
+            for (int actionIndex = 0;
+                 actionIndex < providedActions.Count;
+                 actionIndex++)
             {
-                MonsterAttackActionBase attack =
-                    providedAttacks[attackIndex];
-                if (attack != null && known.Add(attack))
+                MonsterCombatActionBase action =
+                    providedActions[actionIndex];
+                if (action != null && known.Add(action))
                 {
-                    attackActions.Add(attack);
+                    combatActions.Add(action);
                 }
             }
         }
@@ -947,83 +933,107 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     {
         ResolveReferences();
 
-        List<MonsterAttackActionBase> attackActions =
-            new List<MonsterAttackActionBase>();
-        GetActionsOfType(attackActions);
-        AppendProvidedAttackActions(attackActions);
+        List<MonsterCombatActionBase> combatActions =
+            new List<MonsterCombatActionBase>();
+        GetActionsOfType(combatActions);
+        AppendProvidedCombatActions(combatActions);
 
         return new MonsterActionContext(
             selfIdentity,
             gridManager,
             moveAction,
-            attackActions,
+            combatActions,
             warnAction);
     }
 
-    private MonsterAttackActionBase ResolvePresentationIntentAttack()
+    private IReadOnlyList<MonsterCombatActionBase>
+        ResolvePresentationIntentActions()
     {
-        if (actionSequence == null)
+        List<MonsterCombatActionBase> results =
+            new List<MonsterCombatActionBase>();
+        HashSet<MonsterCombatActionBase> added =
+            new HashSet<MonsterCombatActionBase>();
+
+        if (actionContext != null &&
+            actionContext.ActiveActions != null)
         {
-            return null;
+            for (int i = 0; i < actionContext.ActiveActions.Count; i++)
+            {
+                MonsterCombatActionBase action =
+                    actionContext.ActiveActions[i];
+                if (action != null && added.Add(action))
+                {
+                    results.Add(action);
+                }
+            }
         }
 
-        MonsterAttackActionBase plannerPreview = null;
-        for (int i = 0; i < actionSequence.Count; i++)
+        if (results.Count == 0 && actionSequence != null)
         {
-            MonsterActionStep step = actionSequence[i];
-            if (step == null ||
-                step.action is not IMonsterIntentProvider provider)
+            for (int i = 0; i < actionSequence.Count; i++)
             {
-                continue;
-            }
-
-            MonsterAttackActionBase intentAttack = provider.IntentAttack;
-            if (intentAttack == null)
-            {
-                continue;
-            }
-
-            if (provider is MonsterCombatPlannerAction)
-            {
-                if (IsActionInSequence(intentAttack))
+                MonsterActionStep step = actionSequence[i];
+                if (step == null ||
+                    step.action is not IMonsterIntentProvider provider ||
+                    provider.IntentActions == null)
                 {
-                    plannerPreview ??= intentAttack;
+                    continue;
                 }
 
-                continue;
+                for (int actionIndex = 0;
+                     actionIndex < provider.IntentActions.Count;
+                     actionIndex++)
+                {
+                    MonsterCombatActionBase action =
+                        provider.IntentActions[actionIndex];
+                    if (action != null && added.Add(action))
+                    {
+                        results.Add(action);
+                    }
+                }
+
+                if (results.Count > 0)
+                {
+                    break;
+                }
             }
-
-            return intentAttack;
         }
 
-        if (plannerPreview != null)
+        if (results.Count == 0)
         {
-            return plannerPreview;
-        }
-
-        if (actionContext != null)
-        {
-            MonsterAttackActionBase activeAttack =
-                actionContext.ActiveAttack != null
-                    ? actionContext.ActiveAttack
-                    : actionContext.CombatPlan?.PlannedAttack;
-            if (activeAttack != null)
+            MonsterCombatActionBase[] nestedActions =
+                GetComponentsInChildren<MonsterCombatActionBase>(true);
+            for (int i = 0; i < nestedActions.Length; i++)
             {
-                return activeAttack;
+                MonsterCombatActionBase action = nestedActions[i];
+                if (action != null && added.Add(action))
+                {
+                    results.Add(action);
+                }
             }
         }
 
-        for (int i = 0; i < actionSequence.Count; i++)
+        return results;
+    }
+
+    private static bool ContainsCombatAction(
+        IReadOnlyList<MonsterCombatActionBase> actions,
+        MonsterCombatActionBase target)
+    {
+        if (actions == null || target == null)
         {
-            MonsterActionStep step = actionSequence[i];
-            if (step != null &&
-                step.action is MonsterAttackActionBase attackAction)
+            return false;
+        }
+
+        for (int i = 0; i < actions.Count; i++)
+        {
+            if (actions[i] == target)
             {
-                return attackAction;
+                return true;
             }
         }
 
-        return GetComponentInChildren<MonsterAttackActionBase>(true);
+        return false;
     }
 
     private bool IsActionInSequence(MonsterActionBase action)
@@ -1053,7 +1063,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         UnityEditor.Undo.RecordObject(
             this,
             "Normalize Monster Attack Sequence");
-        NormalizeSelectedAttackSequence();
+        NormalizeCombatSequence();
         UnityEditor.EditorUtility.SetDirty(this);
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
             gameObject.scene);

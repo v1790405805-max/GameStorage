@@ -13,7 +13,8 @@ public struct MonsterSaveData
     public int hp;
     [FormerlySerializedAs("block")]
     public int armor;
-    public int attackCycleIndex;
+    [FormerlySerializedAs("attackCycleIndex")]
+    public int combatCycleIndex;
 }
 
 [Serializable]
@@ -31,7 +32,8 @@ public class MonsterStateSnapshot
     public int mobility;
     [FormerlySerializedAs("attackDamageBonus")]
     public int attackBuff;
-    public int attackCycleIndex;
+    [FormerlySerializedAs("attackCycleIndex")]
+    public int combatCycleIndex;
 
     public static MonsterStateSnapshot Capture(MonsterIdentityManager monster)
     {
@@ -57,11 +59,11 @@ public class MonsterStateSnapshot
             snapshot.attackBuff = stats.AttackBuff;
         }
 
-        MonsterAttackCycleAction attackCycle =
-            monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
-        if (attackCycle != null)
+        MonsterCombatCycleAction combatCycle =
+            monster.GetComponentInChildren<MonsterCombatCycleAction>(true);
+        if (combatCycle != null)
         {
-            snapshot.attackCycleIndex = attackCycle.CurrentIndex;
+            snapshot.combatCycleIndex = combatCycle.CurrentIndex;
         }
 
         return snapshot;
@@ -87,9 +89,9 @@ public class MonsterStateSnapshot
             stats.SetAttackBuff(attackBuff);
         }
 
-        MonsterAttackCycleAction attackCycle =
-            monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
-        attackCycle?.RestoreIndex(attackCycleIndex);
+        MonsterCombatCycleAction combatCycle =
+            monster.GetComponentInChildren<MonsterCombatCycleAction>(true);
+        combatCycle?.RestoreIndex(combatCycleIndex);
 
         monster.gameObject.SetActive(activeSelf);
 
@@ -496,8 +498,8 @@ public class CombatStatsManager : MonoBehaviour
             MonsterStats stats = monster.GetComponent<MonsterStats>();
             int currentHp = stats != null ? stats.currentHp : 20;
             int currentArmor = stats != null ? stats.currentArmor : 0;
-            MonsterAttackCycleAction attackCycle =
-                monster.GetComponentInChildren<MonsterAttackCycleAction>(true);
+            MonsterCombatCycleAction combatCycle =
+                monster.GetComponentInChildren<MonsterCombatCycleAction>(true);
 
             savedMonsters.Add(new MonsterSaveData
             {
@@ -506,8 +508,8 @@ public class CombatStatsManager : MonoBehaviour
                 position = monster.transform.position,
                 hp = currentHp,
                 armor = currentArmor,
-                attackCycleIndex = attackCycle != null
-                    ? attackCycle.CurrentIndex
+                combatCycleIndex = combatCycle != null
+                    ? combatCycle.CurrentIndex
                     : 0
             });
         }

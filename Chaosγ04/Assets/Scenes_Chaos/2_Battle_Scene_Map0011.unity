@@ -9901,19 +9901,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 507440993}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -9955,7 +9956,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 94621235}
 --- !u!114 &94621239
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25334,6 +25334,9 @@ MonoBehaviour:
   intentRoot: {fileID: 762409493}
   intentIcon: {fileID: 819509297}
   intentValueText: {fileID: 1205662570}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -31820,20 +31823,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab6f9c6ef226a554f91bcbe0f5069208, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
-  postActionDelay: 0.5
-  attackID: "\u9632\u5FA1"
+  postActionDelay: 1.5
+  actionID: "\u9632\u5FA1"
   actionType: 3
   effectValue: 5
   attackDamage: 5
   rangeType: 0
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 541180210}
-  attackTriggerName: Attack
+  combatTriggerName: Defense
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -31875,7 +31879,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 354767591}
 --- !u!114 &354767595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31945,19 +31948,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 541180210}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -31976,7 +31980,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterSelectedAttackAction
   postActionDelay: 0.5
-  attackCycle: {fileID: 354767601}
+  combatCycle: {fileID: 354767601}
 --- !u!114 &354767601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31990,9 +31994,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  attackSteps:
+  combatSteps:
   - attack: {fileID: 354767599}
+    actions:
+    - {fileID: 354767599}
   - attack: {fileID: 354767591}
+    actions:
+    - {fileID: 354767591}
+    - {fileID: 354767599}
   loop: 1
   advancePolicy: 1
 --- !u!1 &355393852
@@ -32907,6 +32916,9 @@ MonoBehaviour:
   intentRoot: {fileID: 812096705}
   intentIcon: {fileID: 1204304100}
   intentValueText: {fileID: 579062972}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -35756,19 +35768,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 1
   rangeType: 2
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 0}
-  attackGridStyle: {fileID: 0}
+  combatGridStyle: {fileID: 0}
   monsterAnimator: {fileID: 0}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -39193,6 +39206,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1008145582}
   intentIcon: {fileID: 550259233}
   intentValueText: {fileID: 521645750}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}
@@ -49771,19 +49787,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 7
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 1
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 1851529940}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -49942,7 +49959,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &556471857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -57891,19 +57907,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 85138953}
-  attackTriggerName: Tear
+  combatTriggerName: Tear
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -57986,7 +58003,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &643329760
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -59300,6 +59316,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1101733126}
   intentIcon: {fileID: 429171396}
   intentValueText: {fileID: 83768561}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -62895,6 +62914,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1327693834}
   intentIcon: {fileID: 202958638}
   intentValueText: {fileID: 391219544}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}
@@ -73248,6 +73270,9 @@ MonoBehaviour:
   intentRoot: {fileID: 628525185}
   intentIcon: {fileID: 1585345767}
   intentValueText: {fileID: 1289956563}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -75316,6 +75341,9 @@ MonoBehaviour:
   intentRoot: {fileID: 2078440277}
   intentIcon: {fileID: 1583041977}
   intentValueText: {fileID: 815449789}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -81511,6 +81539,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1792528944}
   intentIcon: {fileID: 1288105911}
   intentValueText: {fileID: 638332268}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}
@@ -87550,19 +87581,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 1232584861}
-  attackTriggerName: Tear
+  combatTriggerName: Tear
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -87684,7 +87716,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &983314792
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -90915,19 +90946,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 74302165}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -90969,7 +91001,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 1028204200}
 --- !u!114 &1028204204
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -95216,19 +95247,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 481918939}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -95270,7 +95302,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 1076076086}
 --- !u!114 &1076076090
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96830,6 +96861,9 @@ MonoBehaviour:
   intentRoot: {fileID: 619121916}
   intentIcon: {fileID: 1120978731}
   intentValueText: {fileID: 2130246968}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -97660,19 +97694,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 1048001019}
-  attackTriggerName: Tear
+  combatTriggerName: Tear
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -97794,7 +97829,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &1096482208
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -107898,19 +107932,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 7
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 833544462}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -107952,7 +107987,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 1241432927}
 --- !u!114 &1241432931
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108007,20 +108041,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u6A2A\u626B"
-  actionType: 1
+  actionID: "\u6A2A\u626B"
+  actionType: 0
   effectValue: 5
   attackDamage: 12
   rangeType: 3
-  attackRange: 2
+  combatRange: 2
   targetSelectMode: 3
-  blocksMovementBeforeAttack: 1
+  blocksMovementBeforeExecution: 1
   executeWithoutValidTarget: 1
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 833544462}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -108058,7 +108092,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterSelectedAttackAction
   postActionDelay: 0.5
-  attackCycle: {fileID: 1241432936}
+  combatCycle: {fileID: 1241432936}
 --- !u!114 &1241432936
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108072,10 +108106,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  attackSteps:
+  combatSteps:
   - attack: {fileID: 1241432927}
+    actions:
+    - {fileID: 1241432927}
   - attack: {fileID: 1241432927}
+    actions:
+    - {fileID: 1241432927}
   - attack: {fileID: 1241432933}
+    actions:
+    - {fileID: 1241432933}
   loop: 1
   advancePolicy: 1
 --- !u!21 &1244377910
@@ -111970,6 +112010,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1124360239}
   intentIcon: {fileID: 1168639800}
   intentValueText: {fileID: 25706952}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}
@@ -139439,19 +139482,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 1912368760}
-  attackTriggerName: Tear
+  combatTriggerName: Tear
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -139534,7 +139578,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &1626584145
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -149685,19 +149728,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: "\u666E\u901A\u653B\u51FB"
+  actionID: "\u666E\u901A\u653B\u51FB"
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 2109155960}
-  attackTriggerName: Attack
+  combatTriggerName: Attack
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -149739,7 +149783,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 1745317290}
 --- !u!114 &1745317294
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -160745,6 +160788,9 @@ MonoBehaviour:
   intentRoot: {fileID: 60640855}
   intentIcon: {fileID: 228500365}
   intentValueText: {fileID: 803295780}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -167009,6 +167055,9 @@ MonoBehaviour:
   intentRoot: {fileID: 1284762314}
   intentIcon: {fileID: 1576121702}
   intentValueText: {fileID: 975795429}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 0}
   meleeAttackColor: {r: 1, g: 1, b: 1, a: 1}
   aoeAttackIcon: {fileID: 0}
@@ -169702,19 +169751,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
-  attackID: 
+  actionID: 
   actionType: 0
   effectValue: 5
   attackDamage: 5
   rangeType: 1
-  attackRange: 1
+  combatRange: 1
   targetSelectMode: 0
-  blocksMovementBeforeAttack: 0
+  blocksMovementBeforeExecution: 0
+  executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
-  attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
+  combatGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
   monsterAnimator: {fileID: 176702011}
-  attackTriggerName: Tear
+  combatTriggerName: Tear
   targetWarningDuration: 0.05
   targetConfirmedDuration: 0.3
   damageApplyDelay: 0.35
@@ -169836,7 +169886,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MonsterCombatPlannerAction
   postActionDelay: 0.5
-  basicAttack: {fileID: 0}
 --- !u!114 &1949179989
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -173853,6 +173902,9 @@ MonoBehaviour:
   intentRoot: {fileID: 497702641}
   intentIcon: {fileID: 109430940}
   intentValueText: {fileID: 677587988}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}
@@ -186791,6 +186843,9 @@ MonoBehaviour:
   intentRoot: {fileID: 412412610}
   intentIcon: {fileID: 1103028426}
   intentValueText: {fileID: 901160158}
+  secondaryIntentRoot: {fileID: 0}
+  secondaryIntentIcon: {fileID: 0}
+  secondaryIntentValueText: {fileID: 0}
   meleeAttackIcon: {fileID: 21300000, guid: d92592590b1f8844a994500a1c4dc6e4, type: 3}
   meleeAttackColor: {r: 0.8616352, g: 0.26824483, b: 0.26824483, a: 1}
   aoeAttackIcon: {fileID: 21300000, guid: ed39b31f1e480c446802e343a1812d24, type: 3}

@@ -19,7 +19,7 @@ public class MonsterLeaveAction : MonsterActionBase
 
     [Header("引用")]
     public MonsterMoveAction moveAction;
-    public MonsterAttackAction attackAction;
+    public MonsterCombatAction attackAction;
     public GridManager gridManager;
 
     private MonsterIdentityManager selfIdentity;
@@ -56,7 +56,7 @@ public class MonsterLeaveAction : MonsterActionBase
             if (attackIndex >= 0 && leaveIndex >= attackIndex)
             {
                 Debug.LogWarning(
-                    $"[{name}] MonsterLeaveAction 必须排在 MonsterAttackAction 之前，当前配置无效。");
+                    $"[{name}] MonsterLeaveAction 必须排在 MonsterCombatAction 之前，当前配置无效。");
                 return false;
             }
         }
@@ -268,10 +268,10 @@ public class MonsterLeaveAction : MonsterActionBase
 
         if (attackAction == null)
         {
-            attackAction = GetComponent<MonsterAttackAction>();
+            attackAction = GetComponent<MonsterCombatAction>();
             if (attackAction == null && actionManager != null)
             {
-                attackAction = actionManager.GetActionOfType<MonsterAttackAction>();
+                attackAction = actionManager.GetActionOfType<MonsterCombatAction>();
             }
         }
     }

@@ -1,17 +1,8 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
-
-public enum MonsterIntentType
-{
-    MeleeAttack,  // 近战攻击
-    AOEAttack,    // 范围攻击
-    RemoteAttack, // 远程攻击
-    Defend,       // 叠甲
-    BuffSelf,     // 加攻/强化
-    DebuffPlayer  // 给玩家上减益
-}
 
 public class MonsterInfoUI : MonoBehaviour
 {
@@ -34,6 +25,11 @@ public class MonsterInfoUI : MonoBehaviour
     [SerializeField] private Image intentIcon;
     [Tooltip("意图数值文本。")]
     [SerializeField] private TextMeshProUGUI intentValueText;
+
+    [Header("副意图显示")]
+    [SerializeField] private GameObject secondaryIntentRoot;
+    [SerializeField] private Image secondaryIntentIcon;
+    [SerializeField] private TextMeshProUGUI secondaryIntentValueText;
 
     [Header("意图类型图标与颜色配置")]
     [SerializeField, FormerlySerializedAs("attackIcon")]
@@ -139,15 +135,8 @@ public class MonsterInfoUI : MonoBehaviour
 
     public void SetIntent(MonsterIntentType intentType, int value, bool showValue = true)
     {
-        (Sprite targetIcon, Color targetColor) = intentType switch
-        {
-            MonsterIntentType.AOEAttack => (aoeAttackIcon, aoeAttackColor),
-            MonsterIntentType.RemoteAttack => (remoteAttackIcon, remoteAttackColor),
-            MonsterIntentType.Defend => (defendIcon, defendColor),
-            MonsterIntentType.BuffSelf => (buffIcon, buffColor),
-            MonsterIntentType.DebuffPlayer => (debuffIcon, debuffColor),
-            _ => (meleeAttackIcon, meleeAttackColor)
-        };
+        (Sprite targetIcon, Color targetColor) =
+            ResolveIntentStyle(intentType);
 
         bool shouldShowVal = showValue && value > 0;
         SetIntent(targetIcon, targetColor, value, shouldShowVal);
@@ -188,6 +177,8 @@ public class MonsterInfoUI : MonoBehaviour
         {
             intentRoot.SetActive(false);
         }
+
+        HideSecondaryIntent();
     }
 
     private void ResolveActionManager()
@@ -245,20 +236,143 @@ public class MonsterInfoUI : MonoBehaviour
         }
 
         ResolveActionManager();
-        MonsterAttackAction intentAction =
-            actionManager != null
-                ? actionManager.PresentationIntentAttack as MonsterAttackAction
-                : null;
-
-        if (intentAction == null)
+        IReadOnlyList<MonsterCombatActionBase> intents =
+            actionManager?.PresentationIntentActions;
+        if (intents == null || intents.Count == 0)
         {
             HideIntent();
             return;
         }
 
+        MonsterCombatAction primary = FindPrimaryIntent(intents);
+        if (primary == null)
+        {
+            HideIntent();
+            return;
+        }
+
+        SetPrimaryIntent(primary);
+        MonsterCombatAction secondary = FindSecondaryIntent(
+            intents,
+            primary);
+        SetSecondaryIntent(secondary);
+    }
+
+    private void SetPrimaryIntent(MonsterCombatAction action)
+    {
+        (Sprite icon, Color color) = ResolveIntentStyle(action);
         SetIntent(
-            intentAction.IntentType,
-            intentAction.IntentValue);
+            icon,
+            color,
+            action.IntentValue,
+            action.IntentValue > 0);
+    }
+
+    private static MonsterCombatAction FindPrimaryIntent(
+        IReadOnlyList<MonsterCombatActionBase> intents)
+    {
+        for (int i = 0; i < intents.Count; i++)
+        {
+            if (intents[i] is MonsterCombatAction action &&
+                action.IsOffensiveAction)
+            {
+                return action;
+            }
+        }
+
+        for (int i = 0; i < intents.Count; i++)
+        {
+            if (intents[i] is MonsterCombatAction action)
+            {
+                return action;
+            }
+        }
+
+        return null;
+    }
+
+    private static MonsterCombatAction FindSecondaryIntent(
+        IReadOnlyList<MonsterCombatActionBase> intents,
+        MonsterCombatAction primary)
+    {
+        for (int i = 0; i < intents.Count; i++)
+        {
+            if (intents[i] is MonsterCombatAction action &&
+                action != primary)
+            {
+                return action;
+            }
+        }
+
+        return null;
+    }
+
+    private void SetSecondaryIntent(MonsterCombatAction action)
+    {
+        if (secondaryIntentRoot == null)
+        {
+            return;
+        }
+
+        if (action == null)
+        {
+            HideSecondaryIntent();
+            return;
+        }
+
+        secondaryIntentRoot.SetActive(true);
+        (Sprite icon, Color color) =
+            ResolveIntentStyle(action);
+        if (secondaryIntentIcon != null)
+        {
+            if (icon != null)
+            {
+                secondaryIntentIcon.sprite = icon;
+            }
+            secondaryIntentIcon.color = color;
+        }
+
+        if (secondaryIntentValueText != null)
+        {
+            bool showValue = action.IntentValue > 0;
+            secondaryIntentValueText.gameObject.SetActive(showValue);
+            secondaryIntentValueText.text = showValue
+                ? action.IntentValue.ToString()
+                : string.Empty;
+            secondaryIntentValueText.color = color;
+        }
+    }
+
+    private void HideSecondaryIntent()
+    {
+        if (secondaryIntentRoot != null)
+        {
+            secondaryIntentRoot.SetActive(false);
+        }
+    }
+
+    private (Sprite, Color) ResolveIntentStyle(
+        MonsterIntentType intentType)
+    {
+        return intentType switch
+        {
+            MonsterIntentType.AOEAttack =>
+                (aoeAttackIcon, aoeAttackColor),
+            MonsterIntentType.RemoteAttack =>
+                (remoteAttackIcon, remoteAttackColor),
+            MonsterIntentType.Defend => (defendIcon, defendColor),
+            MonsterIntentType.BuffSelf => (buffIcon, buffColor),
+            MonsterIntentType.DebuffPlayer =>
+                (debuffIcon, debuffColor),
+            _ => (meleeAttackIcon, meleeAttackColor)
+        };
+    }
+
+    private (Sprite, Color) ResolveIntentStyle(
+        MonsterCombatAction action)
+    {
+        return ResolveIntentStyle(action?.IntentType ??
+            MonsterIntentType.MeleeAttack);
     }
 
     public void ShowDamagePreview(int estimatedDamage)

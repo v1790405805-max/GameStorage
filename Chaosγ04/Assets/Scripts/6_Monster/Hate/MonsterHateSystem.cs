@@ -3,6 +3,7 @@ using UnityEngine;
 
 public enum MonsterTargetKind
 {
+    Self,
     Player,
     Monster
 }
@@ -13,10 +14,13 @@ public sealed class MonsterTarget
     public CellManager Cell { get; }
     public MonsterIdentityManager Monster { get; }
 
+    public bool IsSelf => Kind == MonsterTargetKind.Self;
     public bool IsPlayer => Kind == MonsterTargetKind.Player;
 
     public string Key =>
-        IsPlayer
+        IsSelf
+            ? "Self"
+            : IsPlayer
             ? MonsterHateSystem.PlayerTargetKey
             : (Monster != null && !string.IsNullOrEmpty(Monster.monsterId)
                 ? Monster.monsterId
@@ -25,7 +29,9 @@ public sealed class MonsterTarget
                     : "Unknown");
 
     public string DisplayName =>
-        IsPlayer
+        IsSelf
+            ? "Self"
+            : IsPlayer
             ? "Player"
             : (Monster != null ? Monster.monsterId : "Unknown Monster");
 
@@ -34,6 +40,18 @@ public sealed class MonsterTarget
         Kind = kind;
         Cell = cell;
         Monster = monster;
+    }
+
+    public static MonsterTarget ForSelf(
+        CellManager cell,
+        MonsterIdentityManager self)
+    {
+        return new MonsterTarget(MonsterTargetKind.Self, cell, self);
+    }
+
+    public static MonsterTarget ForPlayer(CellManager cell)
+    {
+        return new MonsterTarget(MonsterTargetKind.Player, cell, null);
     }
 }
 
