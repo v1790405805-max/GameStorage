@@ -17,7 +17,10 @@ public enum GuideTriggerMode
     PlayerTurnStarted,
 
     [InspectorName("进入反击阶段")]
-    CounterStageStarted
+    CounterStageStarted,
+
+    [InspectorName("指定名称怪物被击杀")]
+    MonsterKilledByName
 }
 
 public enum GuideBehaviorMode
@@ -301,16 +304,19 @@ public sealed class GuideCardTarget
 [Serializable]
 public sealed class GuideBehaviorTrigger
 {
-    [Tooltip("选择上一行为完成后自动开始、等待玩家进入指定格、等待指定回合，或等待进入反击阶段。")]
+    [Tooltip("选择上一行为完成后自动开始、等待玩家进入指定格、等待指定回合、等待进入反击阶段，或等待指定名称的怪物被击杀。")]
     [SerializeField] private GuideTriggerMode mode = GuideTriggerMode.AfterPreviousBehavior;
     [Tooltip("玩家格触发模式使用的格子。其他触发模式会忽略该引用。")]
     [SerializeField] private GuideCellReference playerCell = new GuideCellReference();
     [Tooltip("玩家回合开始模式等待的目标回合数，从 1 开始。")]
     [SerializeField, Min(1)] private int targetRound = 2;
+    [Tooltip("怪物被击杀模式使用的 GameObject 名称关键字。名称包含该关键字即视为匹配。")]
+    [SerializeField] private string targetMonsterNameKeyword;
 
     public GuideTriggerMode Mode => mode;
     public GuideCellReference PlayerCell => playerCell;
     public int TargetRound => Mathf.Max(1, targetRound);
+    public string TargetMonsterNameKeyword => targetMonsterNameKeyword;
 
     public GuideBehaviorTrigger()
     {
@@ -337,6 +343,11 @@ public sealed class GuideBehaviorTrigger
         if (mode == GuideTriggerMode.CounterStageStarted)
         {
             return true;
+        }
+
+        if (mode == GuideTriggerMode.MonsterKilledByName)
+        {
+            return !string.IsNullOrWhiteSpace(targetMonsterNameKeyword);
         }
 
         return playerCell != null && playerCell.IsValid;
@@ -478,6 +489,8 @@ public sealed class GuideManager : MonoBehaviour
     private readonly HashSet<Selectable> guideAllowedSelectableSet = new HashSet<Selectable>();
     private readonly HashSet<Selectable> guidePhaseAllowedSelectableSet =
         new HashSet<Selectable>();
+    private readonly HashSet<string> killedMonsterNames =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     private bool guideSequenceActive;
     private bool guideBehaviorRunning;
@@ -503,6 +516,7 @@ public sealed class GuideManager : MonoBehaviour
     private bool guideWaitingForPreActionUI;
     private bool guideWaitingForTriggerAnnounced;
     private bool guideWaitingTriggerDialogueScopeActive;
+    private bool guidePendingTriggerInteractionReleased;
     private float guideCompletionDeadline = -1f;
     private GuideBehaviorPhase guideCurrentPhase = GuideBehaviorPhase.None;
     private CellManager guidePhaseHoverCell;
@@ -684,8 +698,14 @@ public sealed class GuideManager : MonoBehaviour
         TryFinishGuideBehaviorAutomatically();
     }
 
+    private void OnEnable()
+    {
+        MonsterStats.OnAnyMonsterDiedWithStats += HandleAnyMonsterDied;
+    }
+
     private void OnDisable()
     {
+        MonsterStats.OnAnyMonsterDiedWithStats -= HandleAnyMonsterDied;
         StopGuide();
     }
 
@@ -715,6 +735,7 @@ public sealed class GuideManager : MonoBehaviour
         guideBehaviorRunning = false;
         guideCurrentBehavior = null;
         guideWaitingForTriggerAnnounced = false;
+        guidePendingTriggerInteractionReleased = false;
         ReconcileGuideCardAccess();
         GuideStarted?.Invoke();
         TryStartCurrentGuideBehavior();
@@ -726,10 +747,12 @@ public sealed class GuideManager : MonoBehaviour
         EndGuideScope();
 
         guideSequenceActive = false;
+        killedMonsterNames.Clear();
         guideBehaviorRunning = false;
         guideWaitingForPreActionUI = false;
         guideWaitingForTriggerAnnounced = false;
         guideWaitingTriggerDialogueScopeActive = false;
+        guidePendingTriggerInteractionReleased = false;
         RestorePlayerOrientationAfterPureText();
         guideBehaviorIndex = -1;
         guideCurrentBehavior = null;
@@ -901,6 +924,10 @@ public sealed class GuideManager : MonoBehaviour
                 DisablePlayerOrientationForPureText();
                 ReconcileGuideCardAccess();
             }
+            else
+            {
+                EnsureGuideInteractionReleasedForPendingTrigger();
+            }
 
             SetGuidePhase(GuideBehaviorPhase.WaitingForTrigger);
             return;
@@ -924,6 +951,7 @@ public sealed class GuideManager : MonoBehaviour
 
         if (!IsGuideTriggerSatisfied(behavior))
         {
+            EnsureGuideInteractionReleasedForPendingTrigger();
             SetGuidePhase(GuideBehaviorPhase.WaitingForTrigger);
             return;
         }
@@ -1064,6 +1092,12 @@ public sealed class GuideManager : MonoBehaviour
                    counterTimeManager.IsCounterStageActive;
         }
 
+        if (trigger.Mode == GuideTriggerMode.MonsterKilledByName)
+        {
+            return MatchesKilledMonsterName(
+                trigger.TargetMonsterNameKeyword);
+        }
+
         if (trigger.PlayerCell == null || !trigger.PlayerCell.IsValid)
         {
             return false;
@@ -1090,6 +1124,40 @@ public sealed class GuideManager : MonoBehaviour
         return playerCell.Coord == trigger.PlayerCell.ToGridCoord();
     }
 
+    private void HandleAnyMonsterDied(MonsterStats monster)
+    {
+        if (!guideSequenceActive || monster == null)
+        {
+            return;
+        }
+
+        string monsterName = monster.gameObject.name;
+        if (!string.IsNullOrEmpty(monsterName))
+        {
+            killedMonsterNames.Add(monsterName);
+        }
+    }
+
+    private bool MatchesKilledMonsterName(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return false;
+        }
+
+        foreach (string monsterName in killedMonsterNames)
+        {
+            if (monsterName.IndexOf(
+                    keyword,
+                    StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private bool StartGuideBehavior(GuideBehavior behavior)
     {
         if (!guideScopeActive && !BeginGuideScope())
@@ -1100,6 +1168,7 @@ public sealed class GuideManager : MonoBehaviour
         guideWaitingForPreActionUI = false;
         guideWaitingForTriggerAnnounced = false;
         guideWaitingTriggerDialogueScopeActive = false;
+        guidePendingTriggerInteractionReleased = false;
         RestorePlayerOrientationAfterPureText();
         guideCurrentBehavior = behavior;
         guideBehaviorRunning = true;
@@ -1206,6 +1275,70 @@ public sealed class GuideManager : MonoBehaviour
 
         GuideBehaviorStarted?.Invoke(behavior);
         return true;
+    }
+
+    private void ReleaseGuideInteractionForPendingTrigger()
+    {
+        // A trigger-only wait must not retain the previous behavior's UI scope.
+        if (guideScopeActive)
+        {
+            EndGuideScope();
+        }
+        else
+        {
+            ClearGuideCardAccess();
+            RestoreGuideInputState();
+            RestoreGuideSelectableState();
+        }
+
+        foreach (CardUI view in GetGuideCardViews())
+        {
+            if (view == null)
+            {
+                continue;
+            }
+
+            view.enabled = true;
+            CanvasGroup canvasGroup = view.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                canvasGroup.blocksRaycasts = true;
+                canvasGroup.interactable = true;
+            }
+
+            if (view.IsDragging)
+            {
+                view.ResetToOriginalState();
+            }
+        }
+
+    }
+
+    private void EnsureGuideInteractionReleasedForPendingTrigger()
+    {
+        if (guidePendingTriggerInteractionReleased)
+        {
+            return;
+        }
+
+        bool isPointerDragging =
+            CardDragController.Instance != null &&
+            CardDragController.Instance.IsDragging &&
+            UnityEngine.InputSystem.Mouse.current != null &&
+            UnityEngine.InputSystem.Mouse.current.leftButton.isPressed;
+        if (isPointerDragging)
+        {
+            return;
+        }
+
+        if (CardDragController.Instance != null &&
+            CardDragController.Instance.IsDragging)
+        {
+            CardDragController.Instance.OnCardDragEnd();
+        }
+
+        ReleaseGuideInteractionForPendingTrigger();
+        guidePendingTriggerInteractionReleased = true;
     }
 
     private bool BeginGuideScope()
@@ -1628,6 +1761,7 @@ public sealed class GuideManager : MonoBehaviour
 
         guideBehaviorIndex++;
         guideWaitingForTriggerAnnounced = false;
+        guidePendingTriggerInteractionReleased = false;
         bool isGuideComplete =
             guideBehaviors == null ||
             guideBehaviorIndex >= guideBehaviors.Count;
@@ -1668,6 +1802,7 @@ public sealed class GuideManager : MonoBehaviour
         guideWaitingForPreActionUI = false;
         guideWaitingForTriggerAnnounced = false;
         guideWaitingTriggerDialogueScopeActive = false;
+        guidePendingTriggerInteractionReleased = false;
         guideCardDrawActionStarted = false;
         guideCardDrawActionCompleted = false;
         guideCompletionDeadline = -1f;
@@ -2052,6 +2187,7 @@ public sealed class GuideManager : MonoBehaviour
     private void ReconcileGuideCardAccess()
     {
         if (!guideSequenceActive ||
+            !guideScopeActive ||
             cardManager == null ||
             cardManager.handUIContainer == null ||
             cardManager.IsDealingCards)

@@ -25,6 +25,7 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
     public override MonsterActionExclusionGroup ExclusionGroup =>
         MonsterActionExclusionGroup.Combat;
     public override float PostActionDelay => 0f;
+    public bool ExecutedCombatActionThisSequence { get; private set; }
 
     public override bool CanExecute(MonsterActionContext context)
     {
@@ -48,6 +49,7 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
 
     protected override void OnStart()
     {
+        ExecutedCombatActionThisSequence = false;
         ResolveReferences();
         StopExecutionRoutine();
         executionRoutine = StartCoroutine(ExecuteSelectedActions());
@@ -55,6 +57,7 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
 
     public override void OnSkipped()
     {
+        ExecutedCombatActionThisSequence = false;
         if (Context != null)
         {
             Context.ActiveAction = null;
@@ -63,6 +66,7 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
 
     public override void CancelAction()
     {
+        ExecutedCombatActionThisSequence = false;
         StopExecutionRoutine();
         UnsubscribeActiveAction();
 
@@ -148,6 +152,11 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
         MonsterCombatActionBase action,
         MonsterCombatExecutionResult result)
     {
+        if (result == MonsterCombatExecutionResult.Executed)
+        {
+            ExecutedCombatActionThisSequence = true;
+        }
+
         combatCycle?.NotifySelectedActionFinished(action, result);
     }
 
@@ -201,6 +210,7 @@ public sealed class MonsterSelectedCombatAction : MonsterActionBase
 
     private void HandleSequenceStarted()
     {
+        ExecutedCombatActionThisSequence = false;
         StopExecutionRoutine();
         UnsubscribeActiveAction();
         activeAction = null;

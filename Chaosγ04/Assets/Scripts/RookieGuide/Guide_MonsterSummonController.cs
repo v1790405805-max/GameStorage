@@ -4,8 +4,8 @@ using UnityEngine;
 
 /// <summary>
 /// Activates a fixed reinforcement wave after every monster in the first wave
-/// has been defeated. The controller does not change the original death,
-/// turn, or monster-action systems; it only listens to their existing events.
+/// has been defeated. Reinforcements join the current enemy action sequence
+/// and the guide UI is shown as soon as the wave has been activated.
 /// </summary>
 [DefaultExecutionOrder(-250)]
 [DisallowMultipleComponent]
@@ -36,12 +36,11 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
     [SerializeField] private bool logStateChanges = true;
 
     private bool waveTriggered;
-    private bool waveCheckPending;
     private bool subscribedToDeaths;
     private bool missingReferenceLogged;
-    private bool waitingForPlayerEndTurn;
-    private bool observedPlayerActionPhase;
-    private bool reinforcementsReady;
+    private bool enemyBehaviourDeploymentHeld;
+    private readonly List<MonsterActionManager> deferredReinforcementManagers =
+        new List<MonsterActionManager>();
 
     private void Awake()
     {
@@ -63,47 +62,38 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
     private void OnDisable()
     {
         UnsubscribeFromDeaths();
+        ReleaseDeferredReinforcementManagers();
+        EndEnemyBehaviourDeployment();
     }
 
     private void OnDestroy()
     {
         UnsubscribeFromDeaths();
-    }
-
-    private void Update()
-    {
-        if (!waitingForPlayerEndTurn)
-        {
-            return;
-        }
-
-        TurnManager turnManager = TurnManager.Instance;
-        if (turnManager == null)
-        {
-            return;
-        }
-
-        if (turnManager.IsPlayerActionPhase)
-        {
-            observedPlayerActionPhase = true;
-            return;
-        }
-
-        if (!observedPlayerActionPhase || !reinforcementsReady)
-        {
-            return;
-        }
-
-        waitingForPlayerEndTurn = false;
-        observedPlayerActionPhase = false;
-        TriggerGuideUI();
+        ReleaseDeferredReinforcementManagers();
+        EndEnemyBehaviourDeployment();
     }
 
     private void PrepareReinforcements()
     {
         foreach (MonsterIdentityManager monster in reinforcementMonsters)
         {
-            if (monster != null && monster.gameObject.activeSelf)
+            if (monster == null)
+            {
+                continue;
+            }
+
+            MonsterActionManager actionManager =
+                monster.GetComponentInChildren<MonsterActionManager>(true);
+            if (actionManager != null)
+            {
+                actionManager.SetEnemyBehaviourRegistrationDeferred(true);
+                if (!deferredReinforcementManagers.Contains(actionManager))
+                {
+                    deferredReinforcementManagers.Add(actionManager);
+                }
+            }
+
+            if (monster.gameObject.activeSelf)
             {
                 monster.gameObject.SetActive(false);
             }
@@ -112,40 +102,22 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
 
     private void HandleAnyMonsterDied()
     {
-        if (waveTriggered || waveCheckPending)
+        // Start the deployment hold synchronously on the final death so
+        // TurnManager cannot finish the current enemy roster during spawning.
+        if (waveTriggered || !AreAllFirstWaveMonstersDefeated())
         {
             return;
         }
 
-        waveCheckPending = true;
-        StartCoroutine(EvaluateWaveAfterDeathRoutine());
-    }
-
-    private IEnumerator EvaluateWaveAfterDeathRoutine()
-    {
-        // Wait through the current action so every death raised by the same
-        // push/damage resolution is visible before evaluating the wave.
-        yield return new WaitForEndOfFrame();
-
-        waveCheckPending = false;
-        if (waveTriggered || !AreAllFirstWaveMonstersDefeated())
-        {
-            yield break;
-        }
-
         waveTriggered = true;
         UnsubscribeFromDeaths();
+        BeginEnemyBehaviourDeployment();
 
         if (logStateChanges)
         {
             Debug.Log("[Guide_MonsterSummonController] 首波怪物已全部击败，开始召唤增援。");
         }
 
-        waitingForPlayerEndTurn = true;
-        reinforcementsReady = false;
-        observedPlayerActionPhase =
-            TurnManager.Instance != null &&
-            TurnManager.Instance.IsPlayerActionPhase;
         StartCoroutine(SummonReinforcementsRoutine());
     }
 
@@ -201,13 +173,21 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
             }
         }
 
-        reinforcementsReady = true;
+        if (deferredReinforcementManagers.Count > 0)
+        {
+            // Allow activation callbacks and spawn visuals to settle without
+            // registering any reinforcement in the enemy action sequence.
+            yield return null;
+        }
 
         if (logStateChanges)
         {
-            Debug.Log(
-                "[Guide_MonsterSummonController] 增援已激活，等待玩家结束当前回合后触发 Guide UI。");
+            Debug.Log("[Guide_MonsterSummonController] 增援已全部生成，开始触发 Guide UI 并接入敌方行动。");
         }
+
+        TriggerGuideUI();
+        ReleaseDeferredReinforcementManagers();
+        EndEnemyBehaviourDeployment();
     }
 
     private void ActivateReinforcement(MonsterIdentityManager monster)
@@ -218,21 +198,68 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
             return;
         }
 
+        MonsterActionManager actionManager =
+            monster.GetComponentInChildren<MonsterActionManager>(true);
+        if (actionManager != null)
+        {
+            actionManager.SetEnemyBehaviourRegistrationDeferred(true);
+            if (!deferredReinforcementManagers.Contains(actionManager))
+            {
+                deferredReinforcementManagers.Add(actionManager);
+            }
+        }
+
         if (!monster.gameObject.activeSelf)
         {
             monster.gameObject.SetActive(true);
-        }
-
-        MonsterActionManager actionManager = monster.GetComponent<MonsterActionManager>();
-        if (actionManager != null)
-        {
-            TurnManager.Instance?.RegisterEnemyBehaviour(actionManager);
         }
 
         if (logStateChanges)
         {
             Debug.Log(
                 $"[Guide_MonsterSummonController] 已召唤增援 [{monster.monsterId}]。");
+        }
+    }
+
+    private void ReleaseDeferredReinforcementManagers()
+    {
+        foreach (MonsterActionManager actionManager in deferredReinforcementManagers)
+        {
+            // Unity objects report null after destruction while the managed
+            // reference still exists, so ?. can call into a destroyed component.
+            if (actionManager != null)
+            {
+                actionManager.SetEnemyBehaviourRegistrationDeferred(false);
+            }
+        }
+
+        deferredReinforcementManagers.Clear();
+    }
+
+    private void BeginEnemyBehaviourDeployment()
+    {
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager == null)
+        {
+            return;
+        }
+
+        turnManager.BeginEnemyBehaviourDeployment();
+        enemyBehaviourDeploymentHeld = true;
+    }
+
+    private void EndEnemyBehaviourDeployment()
+    {
+        if (!enemyBehaviourDeploymentHeld)
+        {
+            return;
+        }
+
+        enemyBehaviourDeploymentHeld = false;
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager != null)
+        {
+            turnManager.EndEnemyBehaviourDeployment();
         }
     }
 

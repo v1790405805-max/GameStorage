@@ -371,13 +371,9 @@ public class MonsterCombatPlannerAction : MonsterActionBase,
             return;
         }
 
-        if (action.AllowsExecutionWithoutTarget)
-        {
-            actionPlan.WillExecute = true;
-            actionPlan.Distance = 0;
-            candidate.HasExecutableOffensiveAction = true;
-        }
-
+        MonsterTarget bestFacingTarget = null;
+        int bestFacingHate = int.MinValue;
+        int bestFacingDistance = int.MaxValue;
         for (int i = 0; i < hostileTargets.Count; i++)
         {
             MonsterTarget target = hostileTargets[i];
@@ -388,16 +384,60 @@ public class MonsterCombatPlannerAction : MonsterActionBase,
                 continue;
             }
 
-            TrackApproachGap(
+            int targetDistance = TrackApproachGap(
                 context,
                 action,
                 target,
                 destination,
                 candidate);
+            int facingDistance = targetDistance;
+            if (facingDistance == int.MaxValue)
+            {
+                var (destinationX, destinationZ) =
+                    context.GridManager.GetCellGridPosition(destination);
+                var (targetX, targetZ) =
+                    context.GridManager.GetCellGridPosition(target.Cell);
+                facingDistance =
+                    Mathf.Abs(destinationX - targetX) +
+                    Mathf.Abs(destinationZ - targetZ);
+            }
+
+            if (facingDistance <= 0)
+            {
+                continue;
+            }
+
+            int targetHate = hateSystem.GetTotalHate(
+                target,
+                facingDistance);
+            bool betterFacingTarget =
+                bestFacingTarget == null ||
+                targetHate > bestFacingHate ||
+                (targetHate == bestFacingHate &&
+                 facingDistance < bestFacingDistance);
+            if (!betterFacingTarget)
+            {
+                continue;
+            }
+
+            bestFacingTarget = target;
+            bestFacingHate = targetHate;
+            bestFacingDistance = facingDistance;
+        }
+
+        if (action.AllowsExecutionWithoutTarget)
+        {
+            // Keep a hostile direction reference even though the target is
+            // outside the attack area. Movement and warning visuals use it
+            // to face and display the area of the empty swing.
+            actionPlan.Target = bestFacingTarget;
+            actionPlan.WillExecute = true;
+            actionPlan.Distance = 0;
+            candidate.HasExecutableOffensiveAction = true;
         }
     }
 
-    private void TrackApproachGap(
+    private int TrackApproachGap(
         MonsterActionContext context,
         MonsterCombatActionBase action,
         MonsterTarget target,
@@ -406,7 +446,7 @@ public class MonsterCombatPlannerAction : MonsterActionBase,
     {
         if (target == null || target.Cell == null)
         {
-            return;
+            return int.MaxValue;
         }
 
         int targetDistance = MonsterGridNavigation.GetPathDistance(
@@ -415,21 +455,22 @@ public class MonsterCombatPlannerAction : MonsterActionBase,
             destination,
             target.Cell,
             ignoreUnitBlockers: true);
-        int gap = targetDistance == int.MaxValue
-            ? int.MaxValue
-            : Mathf.Max(
-                0,
-                targetDistance - action.PreferredMaxRange);
+        if (targetDistance == int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
+        int gap = Mathf.Max(
+            0,
+            targetDistance - action.PreferredMaxRange);
         candidate.ApproachGap = Mathf.Min(
             candidate.ApproachGap,
             gap);
 
-        if (targetDistance != int.MaxValue)
-        {
-            candidate.BestTargetHate = Mathf.Max(
-                candidate.BestTargetHate,
-                hateSystem.GetTotalHate(target, targetDistance));
-        }
+        candidate.BestTargetHate = Mathf.Max(
+            candidate.BestTargetHate,
+            hateSystem.GetTotalHate(target, targetDistance));
+        return targetDistance;
     }
 
     private static MonsterTarget FindPlayerTarget(

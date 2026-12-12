@@ -201763,18 +201763,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PersetCardController
   cardManager: {fileID: 4698892105571456325}
   fixedTurnDraws:
-  - cards:
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: f2557348f44d1894ab7e1efc26f4908c, type: 2}
-  - cards:
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: 616860161b2f6ee408306dd8cd85e182, type: 2}
-    - {fileID: 11400000, guid: df1681a2f73e3a24dbb46466b7bd5000, type: 2}
+  - cardIDs:
+    - 1001
+    - 1001
+    - 2001
+    - 2001
+    - 5402
+  - cardIDs:
+    - 1001
+    - 1001
+    - 2001
+    - 1002
+    - 5101
 --- !u!224 &4702195286526211497
 RectTransform:
   m_ObjectHideFlags: 0

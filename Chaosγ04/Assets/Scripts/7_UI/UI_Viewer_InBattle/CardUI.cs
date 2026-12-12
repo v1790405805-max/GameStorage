@@ -461,6 +461,12 @@ public class CardUI : MonoBehaviour,
 
     public void ResetToOriginalState()
     {
+        isDragging = false;
+        if (currentlySelectedCard == this)
+        {
+            currentlySelectedCard = null;
+        }
+
         hasShifted = false;
         RefreshCardOutlines();
         transform.DOKill();

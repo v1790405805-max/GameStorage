@@ -45,6 +45,7 @@ public class MonsterStats : MonoBehaviour, IDamageable
     // 怪物死亡事件（供战斗结算器监听）
     public event Action<MonsterStats> Died;
     public static event Action OnAnyMonsterDied;
+    public static event Action<MonsterStats> OnAnyMonsterDiedWithStats;
     public static event Action<MonsterIdentityManager> PlayerAttackedMonster;
 
     private MonsterHateSystem hateSystem;
@@ -237,6 +238,7 @@ public class MonsterStats : MonoBehaviour, IDamageable
 
         // 触发全局死亡事件
         OnAnyMonsterDied?.Invoke();
+        OnAnyMonsterDiedWithStats?.Invoke(this);
 
         // 没有死亡表现控制器时保留旧的立即隐藏行为。
         if (deathController == null || !deathController.IsHandlingDeath)

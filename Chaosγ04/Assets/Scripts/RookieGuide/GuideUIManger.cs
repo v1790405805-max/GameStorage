@@ -5,6 +5,18 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 
+public enum GuideTurnRequirement
+{
+    [InspectorName("不限回合")]
+    Any,
+
+    [InspectorName("仅玩家回合")]
+    PlayerTurn,
+
+    [InspectorName("仅敌方回合")]
+    EnemyTurn
+}
+
 [Serializable]
 public sealed class GuideTextStep
 {
@@ -23,10 +35,20 @@ public sealed class GuideTextStep
     [Tooltip("大于 0 时，等待该秒数后自动进入下一步。为 0 时不自动推进。")]
     [SerializeField, Min(0f)] private float autoAdvanceDelay;
 
+    [Header("触发延时")]
+    [Tooltip("Stage 激活或切换到该步骤后，延迟多少秒再显示该步骤。")]
+    [SerializeField, Min(0f)] private float triggerDelay;
+
+    [Header("回合限制")]
+    [Tooltip("进入或自动切换到该步骤前，TurnManager 必须处于对应回合。")]
+    [SerializeField] private GuideTurnRequirement turnRequirement;
+
     public GameObject StepUI => stepUI;
     public string Text => text;
     public bool AdvanceOnPointerClick => advanceOnPointerClick;
     public float AutoAdvanceDelay => autoAdvanceDelay;
+    public float TriggerDelay => Mathf.Max(0f, triggerDelay);
+    public GuideTurnRequirement TurnRequirement => turnRequirement;
 }
 
 [Serializable]
@@ -116,6 +138,10 @@ public sealed class GuideUIBinding
     [Tooltip("可选。填写后优先按行为名称匹配，行为重新排序时仍可保持绑定。")]
     [SerializeField] private string guideBehaviorName;
 
+    [Header("播放方式")]
+    [Tooltip("按 Stage 列表顺序播放。dontHide Stage 显示后保留并继续；含文本步骤的 Stage 完成后继续。")]
+    [SerializeField] private bool showStagesSequentially;
+
     [Header("界面配置")]
     [Tooltip("该引导行为包含的所有 Stage。")]
     [FormerlySerializedAs("stages")]
@@ -125,6 +151,7 @@ public sealed class GuideUIBinding
     public int BehaviorIndex => Mathf.Max(0, guideBehaviorNumber - 1);
     public string BindingName => bindingName;
     public string BehaviorName => guideBehaviorName;
+    public bool ShowStagesSequentially => showStagesSequentially;
     public IReadOnlyList<GuideUIStage> UIStages => uiStages;
 
     public bool Matches(GuidePhaseContext context)
@@ -165,9 +192,20 @@ public sealed class GuideUIManger : MonoBehaviour
         public int CurrentStepIndex = -1;
         public int StepShownFrame = -1;
         public float AutoAdvanceTime = -1f;
+        public int PendingStepIndex = -1;
+        public float PendingStepTriggerTime = -1f;
         public bool PendingHide;
         public float PendingHideDeadline;
         public GameObject CurrentStepUI;
+    }
+
+    private sealed class SequentialGuideStagePlayback
+    {
+        public GuideUIBinding Binding;
+        public GuideBehaviorPhase Phase;
+        public int BehaviorIndex;
+        public int NextStageIndex;
+        public ActiveGuideStage BlockingStage;
     }
 
     public static GuideUIManger Instance { get; private set; }
@@ -183,6 +221,7 @@ public sealed class GuideUIManger : MonoBehaviour
 
     private readonly List<ActiveGuideStage> activeGuideStages =
         new List<ActiveGuideStage>();
+    private SequentialGuideStagePlayback sequentialGuideStagePlayback;
 
     private void Awake()
     {
@@ -247,6 +286,12 @@ public sealed class GuideUIManger : MonoBehaviour
             if (activeStage.CurrentStepIndex >= 0)
             {
                 UpdateActiveStep(index, pointerPressed);
+                continue;
+            }
+
+            if (HasTextSteps(activeStage))
+            {
+                TryActivatePendingTextStage(index);
                 continue;
             }
 
@@ -405,6 +450,24 @@ public sealed class GuideUIManger : MonoBehaviour
             return;
         }
 
+        if (sequentialGuideStagePlayback != null &&
+            (!binding.ShowStagesSequentially ||
+             sequentialGuideStagePlayback.Binding != binding ||
+             sequentialGuideStagePlayback.Phase != phase ||
+             sequentialGuideStagePlayback.BehaviorIndex != behaviorIndex))
+        {
+            sequentialGuideStagePlayback = null;
+        }
+
+        if (binding.ShowStagesSequentially)
+        {
+            ShowSequentialStagesForPhase(
+                binding,
+                phase,
+                behaviorIndex);
+            return;
+        }
+
         foreach (GuideUIStage stage in binding.UIStages)
         {
             if (stage == null ||
@@ -419,7 +482,104 @@ public sealed class GuideUIManger : MonoBehaviour
         }
     }
 
-    private bool IsStageActive(
+    private void ShowSequentialStagesForPhase(
+        GuideUIBinding binding,
+        GuideBehaviorPhase phase,
+        int behaviorIndex)
+    {
+        if (sequentialGuideStagePlayback == null ||
+            sequentialGuideStagePlayback.Binding != binding ||
+            sequentialGuideStagePlayback.Phase != phase ||
+            sequentialGuideStagePlayback.BehaviorIndex != behaviorIndex)
+        {
+            sequentialGuideStagePlayback =
+                new SequentialGuideStagePlayback
+                {
+                    Binding = binding,
+                    Phase = phase,
+                    BehaviorIndex = behaviorIndex
+                };
+        }
+
+        AdvanceSequentialStagePlayback();
+    }
+
+    private void AdvanceSequentialStagePlayback()
+    {
+        while (sequentialGuideStagePlayback != null &&
+               sequentialGuideStagePlayback.BlockingStage == null)
+        {
+            GuideUIBinding binding =
+                sequentialGuideStagePlayback.Binding;
+            if (binding?.UIStages == null)
+            {
+                return;
+            }
+
+            while (sequentialGuideStagePlayback.NextStageIndex <
+                   binding.UIStages.Count)
+            {
+                int stageIndex =
+                    sequentialGuideStagePlayback.NextStageIndex++;
+                GuideUIStage stage = binding.UIStages[stageIndex];
+                if (stage == null ||
+                    stage.UITarget == null ||
+                    stage.ShowPhase !=
+                    sequentialGuideStagePlayback.Phase)
+                {
+                    continue;
+                }
+
+                ActiveGuideStage activeStage =
+                    FindActiveGuideStage(binding, stage);
+                if (activeStage == null)
+                {
+                    ShowStage(
+                        binding,
+                        stage,
+                        sequentialGuideStagePlayback.BehaviorIndex);
+                    activeStage = FindActiveGuideStage(binding, stage);
+                }
+
+                if (activeStage == null)
+                {
+                    return;
+                }
+
+                if (SequentialStageRequiresCompletion(stage))
+                {
+                    sequentialGuideStagePlayback.BlockingStage =
+                        activeStage;
+                    return;
+                }
+            }
+
+            sequentialGuideStagePlayback.BlockingStage = null;
+            return;
+        }
+    }
+
+    private void CompleteSequentialBlockingStage(
+        ActiveGuideStage activeStage)
+    {
+        if (sequentialGuideStagePlayback == null ||
+            sequentialGuideStagePlayback.BlockingStage != activeStage)
+        {
+            return;
+        }
+
+        sequentialGuideStagePlayback.BlockingStage = null;
+        AdvanceSequentialStagePlayback();
+    }
+
+    private static bool SequentialStageRequiresCompletion(
+        GuideUIStage stage)
+    {
+        return stage != null &&
+               (!stage.DontHide || HasTextSteps(stage));
+    }
+
+    private ActiveGuideStage FindActiveGuideStage(
         GuideUIBinding binding,
         GuideUIStage stage)
     {
@@ -429,18 +589,31 @@ public sealed class GuideUIManger : MonoBehaviour
                 activeStage.Binding == binding &&
                 activeStage.Stage == stage)
             {
-                return true;
+                return activeStage;
             }
         }
 
-        return false;
+        return null;
     }
 
-    private void ShowStage(
+    private bool IsStageActive(
+        GuideUIBinding binding,
+        GuideUIStage stage)
+    {
+        return FindActiveGuideStage(binding, stage) != null;
+    }
+
+    private bool ShowStage(
         GuideUIBinding binding,
         GuideUIStage stage,
         int behaviorIndex)
     {
+        bool hasTextSteps =
+            stage.TextSteps != null &&
+            stage.TextSteps.Count > 0;
+
+        // Keep the stage queued but hidden until step zero becomes eligible.
+        // Never skip it and begin the sequence from a later step.
         activeGuideStages.Add(new ActiveGuideStage
         {
             Binding = binding,
@@ -451,13 +624,16 @@ public sealed class GuideUIManger : MonoBehaviour
 
         ActiveGuideStage activeStage =
             activeGuideStages[activeGuideStages.Count - 1];
-        if (stage.TextSteps != null && stage.TextSteps.Count > 0)
+        bool canShowStage = !hasTextSteps ||
+                            TryTriggerStep(activeStage, 0);
+
+        stage.UITarget.SetActive(canShowStage);
+        if (canShowStage)
         {
-            ShowStepAt(activeStage, 0);
+            FlushPendingStages(stage.UITarget);
         }
 
-        stage.UITarget.SetActive(true);
-        FlushPendingStages(stage.UITarget);
+        return true;
     }
 
     private void FlushPendingStages(GameObject nextUITarget)
@@ -489,7 +665,21 @@ public sealed class GuideUIManger : MonoBehaviour
         GuideTextStep step = GetCurrentStep(activeStage);
         if (step == null)
         {
-            HideStageAtAndNotify(activeStageIndex);
+            if (activeStage.Stage.DontHide)
+            {
+                CompleteSequentialBlockingStage(activeStage);
+            }
+            else
+            {
+                HideStageAtAndNotify(activeStageIndex);
+            }
+
+            return;
+        }
+
+        if (!IsTurnRequirementMet(step.TurnRequirement))
+        {
+            AdvanceToEligibleStepOrHide(activeStageIndex);
             return;
         }
 
@@ -522,6 +712,54 @@ public sealed class GuideUIManger : MonoBehaviour
         return activeStage.Stage.TextSteps[activeStage.CurrentStepIndex];
     }
 
+    private bool TryTriggerStep(
+        ActiveGuideStage activeStage,
+        int stepIndex)
+    {
+        if (activeStage == null ||
+            activeStage.Stage == null ||
+            activeStage.Stage.TextSteps == null ||
+            stepIndex < 0 ||
+            stepIndex >= activeStage.Stage.TextSteps.Count)
+        {
+            return false;
+        }
+
+        GuideTextStep step = activeStage.Stage.TextSteps[stepIndex];
+        if (step == null ||
+            !IsTurnRequirementMet(step.TurnRequirement))
+        {
+            if (activeStage.PendingStepIndex == stepIndex)
+            {
+                activeStage.PendingStepIndex = -1;
+                activeStage.PendingStepTriggerTime = -1f;
+            }
+
+            return false;
+        }
+
+        if (step.TriggerDelay > 0f)
+        {
+            if (activeStage.PendingStepIndex != stepIndex)
+            {
+                activeStage.PendingStepIndex = stepIndex;
+                activeStage.PendingStepTriggerTime =
+                    Time.unscaledTime + step.TriggerDelay;
+            }
+
+            if (Time.unscaledTime <
+                activeStage.PendingStepTriggerTime)
+            {
+                return false;
+            }
+        }
+
+        activeStage.PendingStepIndex = -1;
+        activeStage.PendingStepTriggerTime = -1f;
+        ShowStepAt(activeStage, stepIndex);
+        return true;
+    }
+
     private void ShowStepAt(
         ActiveGuideStage activeStage,
         int stepIndex)
@@ -550,6 +788,8 @@ public sealed class GuideUIManger : MonoBehaviour
         activeStage.CurrentStepIndex = stepIndex;
         activeStage.StepShownFrame = Time.frameCount;
         activeStage.CurrentStepUI = step.StepUI;
+        activeStage.PendingStepIndex = -1;
+        activeStage.PendingStepTriggerTime = -1f;
         activeStage.AutoAdvanceTime = step.AutoAdvanceDelay > 0f
             ? Time.unscaledTime + step.AutoAdvanceDelay
             : -1f;
@@ -574,17 +814,139 @@ public sealed class GuideUIManger : MonoBehaviour
         if (activeStage.Stage.TextSteps != null &&
             nextStepIndex < activeStage.Stage.TextSteps.Count)
         {
-            ShowStepAt(activeStage, nextStepIndex);
+            GuideTextStep nextStep =
+                activeStage.Stage.TextSteps[nextStepIndex];
+            if (nextStep == null ||
+                !IsTurnRequirementMet(nextStep.TurnRequirement))
+            {
+                return;
+            }
+
+            TryTriggerStep(activeStage, nextStepIndex);
             return;
         }
 
         if (activeStage.Stage.DontHide)
         {
             activeStage.AutoAdvanceTime = -1f;
+            CompleteSequentialBlockingStage(activeStage);
             return;
         }
 
         HideStageAtAndNotify(activeStageIndex);
+    }
+
+    private void AdvanceToEligibleStepOrHide(int activeStageIndex)
+    {
+        ActiveGuideStage activeStage = activeGuideStages[activeStageIndex];
+        if (activeStage == null ||
+            activeStage.Stage == null ||
+            activeStage.Stage.TextSteps == null)
+        {
+            return;
+        }
+
+        int nextEligibleStepIndex = FindEligibleStepIndex(
+            activeStage.Stage,
+            activeStage.CurrentStepIndex + 1);
+        if (nextEligibleStepIndex >= 0)
+        {
+            TryTriggerStep(activeStage, nextEligibleStepIndex);
+            return;
+        }
+
+        if (!activeStage.Stage.DontHide)
+        {
+            HideStageAtAndNotify(activeStageIndex);
+            return;
+        }
+
+        CompleteSequentialBlockingStage(activeStage);
+    }
+
+    private void TryActivatePendingTextStage(int activeStageIndex)
+    {
+        ActiveGuideStage activeStage = activeGuideStages[activeStageIndex];
+        if (!HasTextSteps(activeStage))
+        {
+            return;
+        }
+
+        GuideTextStep initialStep = activeStage.Stage.TextSteps[0];
+        if (initialStep == null ||
+            !IsTurnRequirementMet(initialStep.TurnRequirement))
+        {
+            return;
+        }
+
+        if (!TryTriggerStep(activeStage, 0))
+        {
+            return;
+        }
+
+        activeStage.Stage.UITarget.SetActive(true);
+        FlushPendingStages(activeStage.Stage.UITarget);
+    }
+
+    private static bool HasTextSteps(ActiveGuideStage activeStage)
+    {
+        return activeStage != null &&
+               HasTextSteps(activeStage.Stage);
+    }
+
+    private static bool HasTextSteps(GuideUIStage stage)
+    {
+        return stage != null &&
+               stage.TextSteps != null &&
+               stage.TextSteps.Count > 0;
+    }
+
+    private static int FindEligibleStepIndex(
+        GuideUIStage stage,
+        int startIndex)
+    {
+        if (stage == null ||
+            stage.TextSteps == null)
+        {
+            return -1;
+        }
+
+        int firstIndex = Mathf.Max(0, startIndex);
+        for (int index = firstIndex;
+             index < stage.TextSteps.Count;
+             index++)
+        {
+            GuideTextStep step = stage.TextSteps[index];
+            if (step != null &&
+                IsTurnRequirementMet(step.TurnRequirement))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsTurnRequirementMet(
+        GuideTurnRequirement requirement)
+    {
+        if (requirement == GuideTurnRequirement.Any)
+        {
+            return true;
+        }
+
+        TurnManager turnManager = TurnManager.Instance;
+        if (turnManager == null)
+        {
+            return false;
+        }
+
+        return requirement switch
+        {
+            GuideTurnRequirement.PlayerTurn => turnManager.IsPlayerTurn,
+            GuideTurnRequirement.EnemyTurn => turnManager.IsEnemyTurn,
+            _ => false
+        };
     }
 
     private void HideStageAt(int index)
@@ -628,6 +990,7 @@ public sealed class GuideUIManger : MonoBehaviour
         activeStage.PendingHide = true;
         activeStage.PendingHideDeadline =
             Time.unscaledTime + PendingHideFallbackDelay;
+        CompleteSequentialBlockingStage(activeStage);
 
         if (behaviorIndex < 0)
         {
@@ -644,6 +1007,7 @@ public sealed class GuideUIManger : MonoBehaviour
 
     private void HideAllStages()
     {
+        sequentialGuideStagePlayback = null;
         HashSet<int> affectedBehaviors = new HashSet<int>();
 
         for (int index = activeGuideStages.Count - 1; index >= 0; index--)
@@ -903,8 +1267,7 @@ public sealed class GuideUIManger : MonoBehaviour
                     continue;
                 }
 
-                ShowStage(binding, stage, -1);
-                triggered = true;
+                triggered |= ShowStage(binding, stage, -1);
             }
         }
 

@@ -296,6 +296,46 @@ public class CardManager : MonoBehaviour
         NotifyUIUpdate();
     }
 
+    /// <summary>
+    /// 将指定卡牌从当前抽牌堆或弃牌堆移动到抽牌堆顶部。
+    /// 不会克隆卡牌，也不会移除未指定的卡牌，因此完整牌组构成保持不变。
+    /// </summary>
+    public int PrepareScheduledDraw(IReadOnlyList<CardData> requestedCards)
+    {
+        if (requestedCards == null || requestedCards.Count == 0)
+        {
+            return 0;
+        }
+
+        List<CardData> scheduledCards = new List<CardData>(requestedCards.Count);
+        foreach (CardData requestedCard in requestedCards)
+        {
+            if (requestedCard == null || requestedCard.type == CardType.Special)
+            {
+                continue;
+            }
+
+            if (TryTakeMatchingCard(drawPile, requestedCard, out CardData matchingCard) ||
+                TryTakeMatchingCard(discardPile, requestedCard, out matchingCard))
+            {
+                scheduledCards.Add(matchingCard);
+                continue;
+            }
+
+            Debug.LogWarning(
+                $"[CardManager] 指定发牌卡牌 [{requestedCard.cardName}] 不在当前抽牌堆或弃牌堆中，" +
+                "将使用牌堆中的其他可用卡牌补足本次抽牌数量。");
+        }
+
+        if (scheduledCards.Count > 0)
+        {
+            drawPile.InsertRange(0, scheduledCards);
+            NotifyUIUpdate();
+        }
+
+        return scheduledCards.Count;
+    }
+
     public bool TryTakeNextDrawCard(out CardData drawnCard)
     {
         drawnCard = null;
@@ -316,6 +356,49 @@ public class CardManager : MonoBehaviour
         drawPile.RemoveAt(0);
         NotifyUIUpdate();
         return true;
+    }
+
+    private static bool TryTakeMatchingCard(
+        List<CardData> pile,
+        CardData requestedCard,
+        out CardData matchingCard)
+    {
+        for (int i = 0; i < pile.Count; i++)
+        {
+            if (!CardMatches(pile[i], requestedCard))
+            {
+                continue;
+            }
+
+            matchingCard = pile[i];
+            pile.RemoveAt(i);
+            return true;
+        }
+
+        matchingCard = null;
+        return false;
+    }
+
+    private static bool CardMatches(CardData runtimeCard, CardData requestedCard)
+    {
+        if (runtimeCard == null || requestedCard == null)
+        {
+            return false;
+        }
+
+        if (runtimeCard == requestedCard)
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(runtimeCard.cardID) &&
+            !string.IsNullOrEmpty(requestedCard.cardID))
+        {
+            return runtimeCard.cardID == requestedCard.cardID;
+        }
+
+        return !string.IsNullOrEmpty(runtimeCard.cardName) &&
+               runtimeCard.cardName == requestedCard.cardName;
     }
 
     private void InstantiateCardUI(CardData data)

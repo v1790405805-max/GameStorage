@@ -36,6 +36,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     private GridManager gridManager;
     private bool terminateRemainingActions;
     private MonsterActionContext actionContext;
+    private bool deferEnemyBehaviourRegistration;
     private readonly HashSet<MonsterActionExclusionGroup> executedExclusionGroups =
         new HashSet<MonsterActionExclusionGroup>();
 
@@ -58,6 +59,20 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         ResolvePresentationIntentActions();
     public bool IsMoving => CurrentStage == MonsterActionStage.Moving;
     public bool IsInCombat => CurrentStage == MonsterActionStage.Combat;
+    public bool IsEnemyBehaviourRegistrationDeferred =>
+        deferEnemyBehaviourRegistration;
+
+    public void SetEnemyBehaviourRegistrationDeferred(bool deferred)
+    {
+        deferEnemyBehaviourRegistration = deferred;
+
+        if (!deferEnemyBehaviourRegistration &&
+            isActiveAndEnabled &&
+            TurnManager.Instance != null)
+        {
+            TurnManager.Instance.RegisterEnemyBehaviour(this);
+        }
+    }
 
     /// <summary>
     /// 请求终止其他动作：其他 ActionManager 的当前序列立即停止，
@@ -86,7 +101,8 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     {
         TerminationRequested += HandleTerminationRequested;
 
-        if (TurnManager.Instance != null)
+        if (!deferEnemyBehaviourRegistration &&
+            TurnManager.Instance != null)
         {
             TurnManager.Instance.RegisterEnemyBehaviour(this);
         }
@@ -249,14 +265,15 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             // 执行当前动作 (内部调用 OnStart)
             action.StartAction();
 
+            // 等待动作内部调用 CompleteAction()
+            yield return new WaitUntil(() => isCompleted);
+
             if (action is MonsterCombatActionBase ||
-                action is MonsterSelectedCombatAction)
+                (action is MonsterSelectedCombatAction selectedCombatAction &&
+                 selectedCombatAction.ExecutedCombatActionThisSequence))
             {
                 didCombatAction = true;
             }
-
-            // 等待动作内部调用 CompleteAction()
-            yield return new WaitUntil(() => isCompleted);
 
             if (moveStartCell != null)
             {

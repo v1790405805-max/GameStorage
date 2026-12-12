@@ -106,6 +106,13 @@ public class MonsterCombatAction : MonsterCombatActionBase
         new HashSet<CellManager>();
     private readonly HashSet<CellManager> highlightedCombatRangeCells =
         new HashSet<CellManager>();
+    private static readonly Vector2Int[] WarningFallbackDirections =
+    {
+        Vector2Int.up,
+        Vector2Int.right,
+        Vector2Int.down,
+        Vector2Int.left
+    };
 
     public Animator MonsterAnimator
     {
@@ -404,18 +411,22 @@ public class MonsterCombatAction : MonsterCombatActionBase
 
         CellManager warningTargetCell =
             ResolveCombatWarningTargetCell(attackerCell);
-        if (warningTargetCell == null)
-        {
-            return;
-        }
-
         HashSet<CellManager> baseCombatRange =
             CalculateCombatBaseRange(attackerCell);
-        combatAffectedCells.UnionWith(
-            BuildAffectedCombatCells(
-                attackerCell,
-                warningTargetCell,
-                baseCombatRange));
+        if (warningTargetCell != null)
+        {
+            combatAffectedCells.UnionWith(
+                BuildAffectedCombatCells(
+                    attackerCell,
+                    warningTargetCell,
+                    baseCombatRange));
+        }
+        else
+        {
+            // Empty directional attacks still need a visible warning even if
+            // no direction reference can be resolved at a map edge.
+            combatAffectedCells.UnionWith(baseCombatRange);
+        }
 
         EnsureVisualManager();
         GridStyleData gridStyle = CombatGridStyle;
@@ -462,9 +473,107 @@ public class MonsterCombatAction : MonsterCombatActionBase
             return plannedTargetCell;
         }
 
-        return targetSelectMode == MonsterTargetSelectMode.Aoe
-            ? attackerCell
-            : null;
+        if (targetSelectMode == MonsterTargetSelectMode.Aoe)
+        {
+            return attackerCell;
+        }
+
+        if (targetSelectMode == MonsterTargetSelectMode.AQuarterCircle ||
+            targetSelectMode == MonsterTargetSelectMode.HalfRange)
+        {
+            return ResolveDirectionalWarningFallbackCell(attackerCell);
+        }
+
+        return null;
+    }
+
+    private CellManager ResolveDirectionalWarningFallbackCell(
+        CellManager attackerCell)
+    {
+        if (attackerCell == null)
+        {
+            return null;
+        }
+
+        bool playerVisible =
+            ConcealmentCell.CanMonsterSeePlayer(attackerCell);
+        if (playerVisible)
+        {
+            CellManager playerCell =
+                MonsterGridNavigation.FindPlayerCell(gridManager);
+            if (playerCell != null && playerCell != attackerCell)
+            {
+                return playerCell;
+            }
+        }
+
+        if (hateSystem != null)
+        {
+            List<MonsterTarget> targets =
+                hateSystem.GetHostileTargets(gridManager);
+            MonsterTarget nearestTarget = null;
+            int nearestDistance = int.MaxValue;
+            foreach (MonsterTarget target in targets)
+            {
+                if (target == null ||
+                    target.Cell == null ||
+                    (target.IsPlayer && !playerVisible))
+                {
+                    continue;
+                }
+
+                int distance = MonsterGridNavigation.GetPathDistance(
+                    gridManager,
+                    selfIdentity,
+                    attackerCell,
+                    target.Cell,
+                    ignoreUnitBlockers: true);
+                if (distance == int.MaxValue ||
+                    distance >= nearestDistance)
+                {
+                    continue;
+                }
+
+                nearestTarget = target;
+                nearestDistance = distance;
+            }
+
+            if (nearestTarget != null)
+            {
+                return nearestTarget.Cell;
+            }
+        }
+
+        var (originX, originZ) =
+            gridManager.GetCellGridPosition(attackerCell);
+        foreach (Vector2Int direction in WarningFallbackDirections)
+        {
+            Vector2Int column = new Vector2Int(
+                originX + direction.x,
+                originZ + direction.y);
+            if (!gridManager.IsValidGridPosition(column.x, column.y))
+            {
+                continue;
+            }
+
+            foreach (CellManager candidate in
+                     gridManager.GetCellManagersInColumn(
+                         column.x,
+                         column.y))
+            {
+                if (candidate != null &&
+                    candidate != attackerCell &&
+                    RangeSystem.CanConnectAcrossLayers(
+                        gridManager,
+                        attackerCell,
+                        candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
     }
 
     private void ShowCombatTargetConfirmed()

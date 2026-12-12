@@ -77,7 +77,7 @@ public class MonsterTurnInspector : MonoBehaviour
 
         if (isTrackingMonsterTurn)
         {
-            // 每帧检查新生成的怪物；新怪物出现后会立即抢到当前聚焦权。
+            // 每帧检查新生成的怪物；部署中的增援仍会记录，但不会抢占镜头。
             SyncMonsterRoster(true);
         }
     }
@@ -297,10 +297,11 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private void FocusNewlySpawnedMonster(MonsterActionManager actionManager)
     {
-        if (IsCounterCameraLocked() ||
+        if (actionManager == null ||
+            actionManager.IsEnemyBehaviourRegistrationDeferred ||
+            IsCounterCameraLocked() ||
             !isTrackingMonsterTurn ||
-            mainCamera == null ||
-            actionManager == null)
+            mainCamera == null)
         {
             return;
         }
@@ -311,7 +312,7 @@ public class MonsterTurnInspector : MonoBehaviour
             return;
         }
 
-        // 新怪物优先级最高，立即聚焦到新怪物。
+        // 已完成部署的新怪物会立即聚焦；批量部署中的对象由上方条件跳过。
         SwitchFocusTarget(focusTarget);
     }
 
