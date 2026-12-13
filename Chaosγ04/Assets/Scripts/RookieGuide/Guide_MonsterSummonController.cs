@@ -185,9 +185,27 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
             Debug.Log("[Guide_MonsterSummonController] 增援已全部生成，开始触发 Guide UI 并接入敌方行动。");
         }
 
+        while (!CanTriggerGuideUI())
+        {
+            yield return null;
+        }
+
         TriggerGuideUI();
         ReleaseDeferredReinforcementManagers();
         EndEnemyBehaviourDeployment();
+    }
+
+    private static bool CanTriggerGuideUI()
+    {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            return false;
+        }
+
+        CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
+        return counterTimeManager == null ||
+               !counterTimeManager.IsCounterStageActive;
     }
 
     private void ActivateReinforcement(MonsterIdentityManager monster)

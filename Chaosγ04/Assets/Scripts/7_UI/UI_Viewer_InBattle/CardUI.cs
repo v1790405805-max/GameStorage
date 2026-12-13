@@ -87,6 +87,7 @@ public class CardUI : MonoBehaviour,
     private bool hasCustomHomeTransform = false; // 坐标保护锁
     private bool isTriggerConditionMet = false;
     private bool isCounterCardUsable = false;
+    private bool isCardCurrentlyUsable = false;
     private Image cardOutlineGlowImage;
     private Image cardOutlineBasicImage;
     private Color cardOutlineGlowDefaultColor = Color.white;
@@ -258,10 +259,12 @@ public class CardUI : MonoBehaviour,
 
         bool nextCounterCardUsable = EvaluateCounterCardCondition();
         bool nextTriggerState = EvaluateComboTriggerCondition() || nextCounterCardUsable;
+        bool nextCardUsable = EvaluateCanUseCardForOutline(turnManager);
         if (!turnStateChanged &&
             !turnPhaseChanged &&
             nextTriggerState == isTriggerConditionMet &&
-            nextCounterCardUsable == isCounterCardUsable)
+            nextCounterCardUsable == isCounterCardUsable &&
+            nextCardUsable == isCardCurrentlyUsable)
         {
             return;
         }
@@ -269,6 +272,7 @@ public class CardUI : MonoBehaviour,
         isTriggerConditionMet = nextTriggerState;
         bool counterUsabilityChanged = nextCounterCardUsable != isCounterCardUsable;
         isCounterCardUsable = nextCounterCardUsable;
+        isCardCurrentlyUsable = nextCardUsable;
         RefreshCardOutlines();
 
         if (counterUsabilityChanged)
@@ -331,7 +335,9 @@ public class CardUI : MonoBehaviour,
         if (isDisplayOnly || isSelectingMode)
             return;
 
-        if (CardManager.Instance != null && CardManager.Instance.IsDealingCards)
+        if (CardManager.Instance != null &&
+            (CardManager.Instance.IsDealingCards ||
+             CardManager.Instance.IsCardActionInProgress))
             return;
 
         TurnManager turnManager = TurnManager.Instance;
@@ -544,29 +550,10 @@ public class CardUI : MonoBehaviour,
             !isDisplayOnly &&
             currentCardData != null &&
             turnManager != null;
-        bool showBaseOutline = false;
-        bool canUseCard = false;
-
-        if (canEvaluateOutline)
-        {
-            switch (turnManager.CurrentPhase)
-            {
-                case TurnPhase.Draw:
-                    showBaseOutline = turnManager.IsPlayerTurn;
-                    break;
-
-                case TurnPhase.PlayerAction:
-                    showBaseOutline = turnManager.IsPlayerTurn;
-                    canUseCard = showBaseOutline && CanUseCurrentCard();
-                    break;
-
-                case TurnPhase.Counter:
-                    showBaseOutline = currentCardData.isCounterCard;
-                    canUseCard =
-                        showBaseOutline && EvaluateCounterCardCondition();
-                    break;
-            }
-        }
+        bool canUseCard = canEvaluateOutline &&
+            EvaluateCanUseCardForOutline(turnManager);
+        bool showBaseOutline = canUseCard;
+        isCardCurrentlyUsable = canUseCard;
 
         bool showTriggerColor = showBaseOutline &&
             canUseCard &&
@@ -747,17 +734,34 @@ public class CardUI : MonoBehaviour,
             return false;
         }
 
-        PlayerMoveController moveController = FindFirstObjectByType<PlayerMoveController>();
-        Vector2Int targetGrid = moveController != null
-            ? moveController.PlayerGridPos
-            : new Vector2Int(-1, -1);
-        CellManager playerCell = moveController != null
-            ? moveController.PlayerOccupiedCell
-            : null;
-        CardTarget target = playerCell != null
-            ? CardTarget.FromCell(playerCell)
-            : CardTarget.FromGrid(FindFirstObjectByType<GridManager>(), targetGrid);
-        return CardEffectCore.CanPlayAll(currentCardData, target);
+        return CardDragController.Instance != null &&
+               CardDragController.Instance.HasAnyUsableTarget(currentCardData);
+    }
+
+    private bool EvaluateCanUseCardForOutline(TurnManager turnManager)
+    {
+        if (isDisplayOnly ||
+            currentCardData == null ||
+            turnManager == null)
+        {
+            return false;
+        }
+
+        switch (turnManager.CurrentPhase)
+        {
+            case TurnPhase.PlayerAction:
+                return turnManager.IsPlayerTurn &&
+                       CanUseCurrentCard();
+
+            case TurnPhase.Counter:
+                return currentCardData.isCounterCard &&
+                       EvaluateCounterCardCondition() &&
+                       CardDragController.Instance != null &&
+                       CardDragController.Instance.HasAnyUsableTarget(currentCardData);
+
+            default:
+                return false;
+        }
     }
 
     private void HandleCombatStatsChanged()

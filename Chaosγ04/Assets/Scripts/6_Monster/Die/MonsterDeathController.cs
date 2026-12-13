@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -18,14 +20,24 @@ public sealed class MonsterDeathController : MonoBehaviour
     [Tooltip("引用 MonsterInfoCanvas；生命值归零时会立即隐藏该画布。")]
     [SerializeField] private GameObject infoCanvas;
 
-    [Header("消失等待时间")]
-    [Tooltip("Die 动画开始后，等待多少秒再隐藏整个怪物对象。")]
-    [SerializeField, Min(0f)] private float disappearDelay = 2f;
+    [Header("死亡表现时间")]
+    [Tooltip("Die 动画开始后，卡牌结算需要等待的死亡表现时间。")]
+    [SerializeField, Min(0f)] private float animationDelay = 1.2f;
+    [Tooltip("死亡表现完成后，再等待多少秒隐藏怪物对象。")]
+    [SerializeField, Min(0f)] private float disappearDelay = 0.8f;
 
     private MonsterStats monsterStats;
     private bool isHandlingDeath;
+    private bool presentationCompleted;
+    private readonly Dictionary<Collider, bool> colliderEnabledBeforeDeath =
+        new Dictionary<Collider, bool>();
+    private bool actionManagerWasEnabledBeforeDeath;
+    private bool identityWasEnabledBeforeDeath;
+    private bool hasCapturedCombatState;
 
     public bool IsHandlingDeath => isHandlingDeath;
+    public bool IsPresentationCompleted => presentationCompleted;
+    public event Action<MonsterDeathController> PresentationCompleted;
 
     private void Awake()
     {
@@ -36,6 +48,7 @@ public sealed class MonsterDeathController : MonoBehaviour
     {
         ResolveReferences();
         isHandlingDeath = false;
+        presentationCompleted = false;
 
         if (infoCanvas != null &&
             monsterStats != null &&
@@ -66,11 +79,10 @@ public sealed class MonsterDeathController : MonoBehaviour
         }
 
         isHandlingDeath = true;
-        ReleaseGridOccupancy();
         HideInfoCanvasImmediately();
         StopCombatBehaviour();
         PlayDeathAnimation();
-        StartCoroutine(HideAfterDelayRoutine());
+        StartCoroutine(DeathSequenceRoutine());
     }
 
     private void ReleaseGridOccupancy()
@@ -107,6 +119,7 @@ public sealed class MonsterDeathController : MonoBehaviour
             GetComponent<MonsterActionManager>();
         if (actionManager != null)
         {
+            actionManagerWasEnabledBeforeDeath = actionManager.enabled;
             actionManager.StopSequence();
             actionManager.enabled = false;
         }
@@ -115,14 +128,118 @@ public sealed class MonsterDeathController : MonoBehaviour
             GetComponent<MonsterIdentityManager>();
         if (identity != null)
         {
+            identityWasEnabledBeforeDeath = identity.enabled;
             identity.enabled = false;
         }
 
+        colliderEnabledBeforeDeath.Clear();
         Collider[] colliders = GetComponentsInChildren<Collider>(true);
         foreach (Collider collider in colliders)
         {
+            colliderEnabledBeforeDeath[collider] = collider.enabled;
             collider.enabled = false;
         }
+
+        hasCapturedCombatState = true;
+    }
+
+    /// <summary>
+    /// 快照回滚后撤销死亡流程造成的组件禁用，并恢复格子和表现状态。
+    /// </summary>
+    public void RestoreAfterSnapshot()
+    {
+        ResolveReferences();
+        StopAllCoroutines();
+
+        isHandlingDeath = false;
+        presentationCompleted = false;
+
+        if (monsterStats != null && monsterStats.currentHp > 0)
+        {
+            monsterStats.RestoreAliveState();
+        }
+
+        RestoreCombatBehaviour();
+        RestoreGridOccupancy();
+
+        if (monsterAnimator != null &&
+            monsterAnimator.runtimeAnimatorController != null)
+        {
+            monsterAnimator.Rebind();
+            monsterAnimator.Update(0f);
+        }
+
+        if (infoCanvas != null && monsterStats != null)
+        {
+            infoCanvas.SetActive(monsterStats.currentHp > 0);
+        }
+
+        Physics.SyncTransforms();
+    }
+
+    private void RestoreCombatBehaviour()
+    {
+        MonsterActionManager actionManager =
+            GetComponent<MonsterActionManager>();
+        if (actionManager != null &&
+            hasCapturedCombatState)
+        {
+            actionManager.enabled = actionManagerWasEnabledBeforeDeath;
+        }
+
+        MonsterIdentityManager identity =
+            GetComponent<MonsterIdentityManager>();
+        if (identity != null &&
+            hasCapturedCombatState)
+        {
+            identity.enabled = identityWasEnabledBeforeDeath;
+        }
+
+        if (hasCapturedCombatState)
+        {
+            foreach (KeyValuePair<Collider, bool> entry in colliderEnabledBeforeDeath)
+            {
+                if (entry.Key != null)
+                {
+                    entry.Key.enabled = entry.Value;
+                }
+            }
+        }
+
+        colliderEnabledBeforeDeath.Clear();
+        hasCapturedCombatState = false;
+    }
+
+    private void RestoreGridOccupancy()
+    {
+        MonsterIdentityManager identity =
+            GetComponent<MonsterIdentityManager>();
+        if (identity == null || !identity.enabled)
+        {
+            return;
+        }
+
+        GridManager gridManager = FindFirstObjectByType<GridManager>();
+        if (gridManager == null)
+        {
+            return;
+        }
+
+        // 先清除死亡前后的残留占用，再按快照恢复后的坐标重新登记。
+        for (int x = 0; x < gridManager.width; x++)
+        {
+            for (int z = 0; z < gridManager.height; z++)
+            {
+                foreach (CellManager cell in gridManager.GetCellManagersInColumn(x, z))
+                {
+                    cell?.RemoveMonsterInside(identity);
+                }
+            }
+        }
+
+        CellManager targetCell =
+            gridManager.GetClosestCellAt(identity.transform.position);
+        targetCell?.AddMonsterInside(identity);
     }
 
     private void PlayDeathAnimation()
@@ -157,8 +274,29 @@ public sealed class MonsterDeathController : MonoBehaviour
         monsterAnimator.Update(0f);
     }
 
-    private IEnumerator HideAfterDelayRoutine()
+    public IEnumerator WaitForPresentationCompleted()
     {
+        while (isHandlingDeath && !presentationCompleted)
+        {
+            yield return null;
+        }
+    }
+
+    private IEnumerator DeathSequenceRoutine()
+    {
+        if (animationDelay > 0f)
+        {
+            yield return new WaitForSeconds(animationDelay);
+        }
+        else
+        {
+            yield return null;
+        }
+
+        ReleaseGridOccupancy();
+        presentationCompleted = true;
+        PresentationCompleted?.Invoke(this);
+
         if (disappearDelay > 0f)
         {
             yield return new WaitForSeconds(disappearDelay);

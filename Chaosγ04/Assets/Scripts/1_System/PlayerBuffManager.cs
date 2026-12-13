@@ -38,10 +38,13 @@ public sealed class PlayerBuffManager : MonoBehaviour
 
     [Header("--- 玩家关卡内 Buff ---")]
     [SerializeField, Min(0)] private int sturdy;
+    [SerializeField] private int attackBuff;
 
     public int Sturdy => sturdy;
+    public int AttackBuff => attackBuff;
 
     public event Action<int> SturdyChanged;
+    public event Action<int> AttackBuffChanged;
 
     private void Awake()
     {
@@ -116,6 +119,22 @@ public sealed class PlayerBuffManager : MonoBehaviour
         SturdyChanged?.Invoke(sturdy);
     }
 
+    public void AddAttackBuff(int amount)
+    {
+        SetAttackBuff(attackBuff + amount);
+    }
+
+    public void SetAttackBuff(int value)
+    {
+        if (attackBuff == value)
+        {
+            return;
+        }
+
+        attackBuff = value;
+        AttackBuffChanged?.Invoke(attackBuff);
+    }
+
     /// <summary>
     /// 对一次护甲获取应用坚固加成。负值（移除护甲）不受影响。
     /// </summary>
@@ -132,6 +151,7 @@ public sealed class PlayerBuffManager : MonoBehaviour
     public void ResetForNewLevel()
     {
         SetSturdy(0);
+        SetAttackBuff(0);
     }
 
     private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)

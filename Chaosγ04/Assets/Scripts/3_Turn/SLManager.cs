@@ -26,6 +26,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
     [SerializeField] private int snapshotActionPoint;
     [SerializeField] private int snapshotUsedActionPointCount;
     [SerializeField] private int snapshotSturdy;
+    [SerializeField] private int snapshotAttackBuff;
     [SerializeField] private int snapshotComboCount;
 
     // 玩家朝向（唯一逻辑数据）快照
@@ -92,7 +93,8 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         // 必须等发牌流程结束，避免快照拿到上一回合的手牌数据。
         yield return new WaitUntil(() =>
             CardManager.Instance == null ||
-            !CardManager.Instance.IsDealingCards);
+            (!CardManager.Instance.IsDealingCards &&
+             !CardManager.Instance.IsCardActionInProgress));
 
         if (!hasSnapshot)
         {
@@ -132,6 +134,9 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotUsedActionPointCount = stats.UsedActionPointCount;
         snapshotSturdy = PlayerBuffManager.Instance != null
             ? PlayerBuffManager.Instance.Sturdy
+            : 0;
+        snapshotAttackBuff = PlayerBuffManager.Instance != null
+            ? PlayerBuffManager.Instance.AttackBuff
             : 0;
         snapshotOrientation = stats.Orientation;
     }
@@ -196,6 +201,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         data.actionPoint = snapshotActionPoint;
         data.usedActionPointCount = snapshotUsedActionPointCount;
         data.sturdy = snapshotSturdy;
+        data.attackBuff = snapshotAttackBuff;
         data.comboCount = snapshotComboCount;
         data.hand = CloneCardList(snapshotHand);
         data.drawPile = CloneCardList(snapshotDrawPile);
@@ -221,6 +227,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotActionPoint = data.actionPoint;
         snapshotUsedActionPointCount = data.usedActionPointCount;
         snapshotSturdy = data.sturdy;
+        snapshotAttackBuff = data.attackBuff;
         snapshotComboCount = data.comboCount;
         snapshotHand = CloneCardList(data.hand);
         snapshotDrawPile = CloneCardList(data.drawPile);
@@ -282,6 +289,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
     private void RestorePlayerStats()
     {
         PlayerBuffManager.Instance?.SetSturdy(snapshotSturdy);
+        PlayerBuffManager.Instance?.SetAttackBuff(snapshotAttackBuff);
 
         var stats = CombatStatsManager.Instance;
         if (stats == null) return;
@@ -392,6 +400,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotRoundCount = 0;
         snapshotUsedActionPointCount = 0;
         snapshotSturdy = 0;
+        snapshotAttackBuff = 0;
         snapshotComboCount = 0;
         snapshotOrientation = Vector2Int.zero;
         snapshotHand.Clear();

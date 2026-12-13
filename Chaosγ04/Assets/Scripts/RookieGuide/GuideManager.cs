@@ -908,6 +908,11 @@ public sealed class GuideManager : MonoBehaviour
             return;
         }
 
+        if (!CanEvaluatePendingGuideTrigger(behavior))
+        {
+            return;
+        }
+
         if (!guideWaitingForTriggerAnnounced)
         {
             guideWaitingForTriggerAnnounced = true;
@@ -1116,12 +1121,41 @@ public sealed class GuideManager : MonoBehaviour
             return false;
         }
 
-        if (cardManager != null && cardManager.IsDealingCards)
+        if (cardManager != null &&
+            (cardManager.IsDealingCards ||
+             cardManager.IsCardActionInProgress))
         {
             return false;
         }
 
         return playerCell.Coord == trigger.PlayerCell.ToGridCoord();
+    }
+
+    private bool CanEvaluatePendingGuideTrigger(GuideBehavior behavior)
+    {
+        GuideBehaviorTrigger trigger = behavior?.Trigger;
+        if (trigger != null &&
+            trigger.Mode == GuideTriggerMode.CounterStageStarted)
+        {
+            // The counter guide must open while the counter window is active.
+            return true;
+        }
+
+        if (cardManager != null &&
+            (cardManager.IsDealingCards ||
+             cardManager.IsCardActionInProgress))
+        {
+            return false;
+        }
+
+        if (IsGuideCardDiscardAnimationRunning())
+        {
+            return false;
+        }
+
+        CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
+        return counterTimeManager == null ||
+               !counterTimeManager.IsCounterStageActive;
     }
 
     private void HandleAnyMonsterDied(MonsterStats monster)
@@ -1681,7 +1715,9 @@ public sealed class GuideManager : MonoBehaviour
             return false;
         }
 
-        if (cardManager != null && cardManager.IsDealingCards)
+        if (cardManager != null &&
+            (cardManager.IsDealingCards ||
+             cardManager.IsCardActionInProgress))
         {
             return false;
         }
@@ -2190,7 +2226,8 @@ public sealed class GuideManager : MonoBehaviour
             !guideScopeActive ||
             cardManager == null ||
             cardManager.handUIContainer == null ||
-            cardManager.IsDealingCards)
+            cardManager.IsDealingCards ||
+            cardManager.IsCardActionInProgress)
         {
             return;
         }

@@ -84,7 +84,9 @@ public class CardDragController : MonoBehaviour
             return;
         }
 
-        if (CardManager.Instance != null && CardManager.Instance.IsDealingCards)
+        if (CardManager.Instance != null &&
+            (CardManager.Instance.IsDealingCards ||
+             CardManager.Instance.IsCardActionInProgress))
         {
             return;
         }
@@ -174,6 +176,67 @@ public class CardDragController : MonoBehaviour
         {
             Debug.LogWarning($"[CardDragController] 卡牌 [{data.cardName}] 未配置 gridStyle，跳过范围高亮。");
         }
+    }
+
+    /// <summary>
+    /// 只读检查当前是否至少存在一个满足范围和卡牌条件的可用目标。
+    /// 用于手牌可用性描边，不创建拖拽状态或修改范围高亮。
+    /// </summary>
+    public bool HasAnyUsableTarget(CardData data)
+    {
+        if (data == null || gridManager == null || visualManager == null)
+        {
+            return false;
+        }
+
+        UpdatePlayerGridPosition();
+        if (playerCell == null)
+        {
+            return false;
+        }
+
+        int effectiveRangeDistance = data.GetEffectiveRangeDistance();
+        RangeType effectiveRangeType = data.GetEffectiveRangeType();
+        HashSet<CellManager> targetCells =
+            effectiveRangeType == RangeType.Point
+                ? new HashSet<CellManager> { playerCell }
+                : CalculateCardRangeGrids(
+                    playerCell,
+                    effectiveRangeDistance,
+                    effectiveRangeType);
+
+        HashSet<CellManager> candidateCells = targetCells;
+        if (data.targetSelectMode == TargetSelectMode.EdgeOnly)
+        {
+            candidateCells = RangeSystem.GetEdgeCells(
+                targetCells,
+                playerCell,
+                gridManager,
+                effectiveRangeType,
+                effectiveRangeDistance);
+        }
+
+        bool allowEmptyAttackTarget =
+            data.targetSelectMode == TargetSelectMode.Aoe ||
+            data.targetSelectMode == TargetSelectMode.AQuarterCircle ||
+            data.targetSelectMode == TargetSelectMode.HalfRange;
+
+        foreach (CellManager cell in candidateCells)
+        {
+            if (!IsValidTargetCell(cell, data, allowEmptyAttackTarget))
+            {
+                continue;
+            }
+
+            if (CardEffectCore.CanPlayAll(
+                    data,
+                    CardTarget.FromCell(cell)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void OnCardDragEnd(bool keepMovementPreview = false)
@@ -322,7 +385,15 @@ public class CardDragController : MonoBehaviour
 
         if (CardManager.Instance != null)
         {
-            CardManager.Instance.PlayCard(data, cardUI.gameObject, releaseTarget, castTargetCells);
+            bool accepted = CardManager.Instance.TryPlayCard(
+                data,
+                cardUI.gameObject,
+                releaseTarget,
+                castTargetCells);
+            if (!accepted)
+            {
+                cardUI.ResetToOriginalState();
+            }
             if (movementController != null)
                 movementController.HideCardMovementPreview(this);
         }
@@ -366,7 +437,7 @@ public class CardDragController : MonoBehaviour
             return false;
 
         if (hasMovement)
-            return !cell.IsPlayerInside && !cell.HasMonsterInside;
+            return cell != playerCell && !cell.HasMonsterInside;
 
         if (hasAttack)
             return allowEmptyAttackTarget || cell.HasMonsterInside;

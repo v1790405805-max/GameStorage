@@ -48,8 +48,17 @@ public sealed class IncreaseDamegeAndWeakEffect : CardEffectCore
             return false;
         }
 
-        bool attackResolvesOnHit = PlayerCombatReceiver.Instance != null;
-        if (attackResolvesOnHit)
+        CardActionManager.CardActionContext actionContext =
+            CardActionManager.Instance != null
+                ? CardActionManager.Instance.ActiveContext
+                : null;
+        bool attackResolvesOnHit = actionContext != null ||
+                                   PlayerCombatReceiver.Instance != null;
+        if (actionContext != null)
+        {
+            actionContext.AddAttackDamageBonus(CounterDamageBonus);
+        }
+        else if (attackResolvesOnHit)
         {
             // CardManager reads card.damage on OnHit. Restore it after that callback
             // so the bonus applies to this attack only.

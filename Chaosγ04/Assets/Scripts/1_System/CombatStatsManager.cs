@@ -97,6 +97,10 @@ public class MonsterStateSnapshot
 
         if (activeSelf)
         {
+            MonsterDeathController deathController =
+                monster.GetComponentInChildren<MonsterDeathController>(true);
+            deathController?.RestoreAfterSnapshot();
+
             MonsterInfoUI infoUI = monster.GetComponentInChildren<MonsterInfoUI>(true);
             if (infoUI != null)
             {
@@ -128,6 +132,7 @@ public class TurnStartSnapshotData
     public int actionPoint;
     public int usedActionPointCount;
     public int sturdy;
+    public int attackBuff;
     public int comboCount;
     public List<CardData> hand = new List<CardData>();
     public List<CardData> drawPile = new List<CardData>();
@@ -201,6 +206,7 @@ public class CombatStatsManager : MonoBehaviour
     public TurnStartSnapshotData savedTurnStartSnapshot;
     public Vector2Int savedOrientation;
     public int savedSturdy;
+    public int savedAttackBuff;
     public int savedComboCount;
 
     public event Action OnStatsChanged;
@@ -236,6 +242,7 @@ public class CombatStatsManager : MonoBehaviour
         currentActionPoint = maxActionPoint;
         currentArmor = 0;
         savedSturdy = 0;
+        savedAttackBuff = 0;
         savedComboCount = 0;
         PlayerBuffManager.Instance?.ResetForNewLevel();
         Orientation = Vector2Int.zero;
@@ -457,6 +464,13 @@ public class CombatStatsManager : MonoBehaviour
     /// </summary>
     public void SaveCombatAndExit(string mainMenuSceneName = "0_MainMenu_Scene")
     {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            Debug.LogWarning("[CombatStatsManager] 卡牌行动期间不能保存并退出。");
+            return;
+        }
+
         savedSceneName = SceneManager.GetActiveScene().name;
 
         MonsterIdentityManager[] allMonsters = FindObjectsByType<MonsterIdentityManager>(FindObjectsSortMode.None);
@@ -472,6 +486,7 @@ public class CombatStatsManager : MonoBehaviour
             savedTurnStartSnapshot = null;
             savedOrientation = Vector2Int.zero;
             savedSturdy = 0;
+            savedAttackBuff = 0;
             savedComboCount = 0;
             PlayerBuffManager.Instance?.ResetForNewLevel();
             Debug.Log("【CombatStatsManager】当前处于大地图或非战斗状态，已清理战斗残留标记，安全退回主菜单。");
@@ -487,6 +502,9 @@ public class CombatStatsManager : MonoBehaviour
         savedOrientation = Orientation;
         savedSturdy = PlayerBuffManager.Instance != null
             ? PlayerBuffManager.Instance.Sturdy
+            : 0;
+        savedAttackBuff = PlayerBuffManager.Instance != null
+            ? PlayerBuffManager.Instance.AttackBuff
             : 0;
         savedComboCount = CardManager.Instance != null
             ? CardManager.Instance.CardsPlayedThisTurn

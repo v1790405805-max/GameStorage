@@ -18,8 +18,10 @@ using UnityEngine;
 ///    - the target is not pushed.
 /// 4. Water cell - pushed only when the target is registered as water-traversable
 ///    in MonsterIdentityManager (CanTraverseWater); otherwise the target dies instantly.
-/// 5. Cell occupied by another monster - the target is not pushed and both monsters
-///    take the card's damage. Cell occupied by another object - the target is not pushed.
+/// 5. Cell occupied by another monster - the target is not pushed. The target is
+///    damaged by the regular attack hit, and PushEffect applies the same hit damage
+///    to the blocker as part of the same post-hit resolution. Cell occupied by
+///    another object - the target is not pushed.
 /// 6. pushedLayer exactly one layer higher than targetLayer - the target is not pushed.
 /// 7. Otherwise (pushedLayer not greater than targetLayer and traversable) - the
 ///    target is pushed one cell back.
@@ -72,11 +74,11 @@ public class PushEffect : CardEffectCore
     }
 
     /// <summary>
-    /// Resolves the push and returns its outcome. <paramref name="applyBlockerDamage"/> controls
-    /// whether a monster blocking the landing cell takes the card's damage (the regular
-    /// behaviour). Card orchestrators that redirect a blocked push instead pass false.
-    /// When <paramref name="dryRun"/> is true the resolution produces no side effects (no
-    /// movement, damage or death) so it can be used for drag previews.
+    /// Resolves the push and returns its outcome. <paramref name="applyBlockerDamage"/>
+    /// controls whether the monster blocking the landing cell receives the same hit
+    /// damage as the original target. When <paramref name="dryRun"/> is true the
+    /// resolution produces no side effects (no movement, damage or death), so it can
+    /// be used for drag previews.
     /// </summary>
     public PushResult ResolvePush(
         CardData card,
@@ -206,14 +208,10 @@ public class PushEffect : CardEffectCore
             result.outcome = PushOutcome.BlockedByMonster;
             LastResult = result;
 
-            // Regular push behaviour: a monster standing behind the target blocks the push and
-            // both monsters take the card's damage. Orchestrators that redirect the push instead
-            // skip that damage.
             if (applyBlockerDamage && !dryRun)
             {
-                ApplyCardDamage(card, targetMonster);
-                ApplyCardDamage(card, blocker);
-                Debug.Log($"[PushEffect] Landing cell [{pushedGrid}] is occupied by another monster; the target was not pushed and both took {card.damage} damage.");
+                ApplyBlockerHitDamage(card, blocker);
+                Debug.Log($"[PushEffect] Landing cell [{pushedGrid}] is occupied by another monster; the target was not pushed and the blocker received the same hit damage.");
             }
             else
             {
@@ -502,20 +500,58 @@ public class PushEffect : CardEffectCore
         return sameLayerCell != null ? sameLayerCell : nearestCell;
     }
 
-    private static void ApplyCardDamage(CardData card, MonsterIdentityManager monster)
+    private static void ApplyBlockerHitDamage(
+        CardData card,
+        MonsterIdentityManager blocker)
     {
-        if (card == null || card.damage <= 0 || monster == null)
+        if (card == null ||
+            blocker == null ||
+            !blocker.gameObject.activeInHierarchy)
         {
             return;
         }
 
-        if (!monster.gameObject.activeInHierarchy)
+        MonsterStats stats = blocker.GetComponent<MonsterStats>();
+        if (stats == null)
         {
             return;
         }
 
-        MonsterStats stats = monster.GetComponent<MonsterStats>();
-        stats?.TakeDamage(card.damage);
+        CardActionManager.CardActionContext context =
+            CardActionManager.Instance != null
+                ? CardActionManager.Instance.ActiveContext
+                : null;
+        int attackBuff = PlayerBuffManager.Instance != null
+            ? PlayerBuffManager.Instance.AttackBuff
+            : 0;
+        int contextBonus = context != null
+            ? context.AttackDamageBonus
+            : 0;
+        int hitDamage = Mathf.Max(
+            0,
+            card.damage + attackBuff + contextBonus);
+        if (hitDamage <= 0)
+        {
+            return;
+        }
+
+        stats.TakeDamageDetailed(hitDamage, playerAttributed: true);
+        SpawnHitVfx(card, blocker.transform.position);
+    }
+
+    private static void SpawnHitVfx(CardData card, Vector3 targetPosition)
+    {
+        if (card.hitVFXPrefab == null)
+        {
+            return;
+        }
+
+        Vector3 spawnPosition = targetPosition + card.hitVFXOffset;
+        GameObject vfx = Object.Instantiate(
+            card.hitVFXPrefab,
+            spawnPosition,
+            Quaternion.identity);
+        Object.Destroy(vfx, 0.5f);
     }
 
     private static void KillTarget(MonsterIdentityManager monster, string reason)

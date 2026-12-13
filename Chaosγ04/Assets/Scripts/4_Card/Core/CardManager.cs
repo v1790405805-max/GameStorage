@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -55,9 +56,12 @@ public class CardManager : MonoBehaviour
     public static event Action<CardData, int> CardPlayed;
 
     private int cardsPlayedThisTurn;
+    private CardActionManager actionManager;
     public bool IsDealingCards =>
         HandCardArcLayout.Instance != null &&
         HandCardArcLayout.Instance.IsPlaying;
+    public bool IsCardActionInProgress =>
+        actionManager != null && actionManager.IsBusy;
     public bool HasPlayedCardThisTurn => cardsPlayedThisTurn > 0;
     public int CardsPlayedThisTurn => cardsPlayedThisTurn;
     /// <summary>本回合已打出的卡牌数；卡牌结算期间包含当前卡。</summary>
@@ -85,6 +89,7 @@ public class CardManager : MonoBehaviour
     private void Awake()
     {
         Instance = Instance == null ? this : Instance;
+        actionManager = CardActionManager.EnsureOn(this);
         AbilityCore.BeginCombat();
         InitializeDeck();
     }
@@ -276,6 +281,15 @@ public class CardManager : MonoBehaviour
 
     public void DrawCards(int count, bool useDrawPileAnimation = true)
     {
+        StartCoroutine(DrawCardsRoutine(count, useDrawPileAnimation));
+    }
+
+    public IEnumerator DrawCardsRoutine(
+        int count,
+        bool useDrawPileAnimation = true)
+    {
+        int animatedDraws = 0;
+        int completedAnimatedDraws = 0;
         for (int i = 0; i < count; i++)
         {
             if (!TryTakeNextDrawCard(out CardData drawnCard)) break;
@@ -286,12 +300,32 @@ public class CardManager : MonoBehaviour
                 HandCardArcLayout.Instance != null &&
                 HandCardArcLayout.Instance.PlayDrawCardFromPile(
                     cardToAdd,
-                    () => hand.Add(cardToAdd));
+                    () => hand.Add(cardToAdd),
+                    () => completedAnimatedDraws++);
             if (!animationStarted)
             {
                 hand.Add(cardToAdd);
                 InstantiateCardUI(cardToAdd);
             }
+            else
+            {
+                animatedDraws++;
+            }
+        }
+
+        float timeout = Mathf.Max(1f, animatedDraws * 0.75f);
+        float elapsed = 0f;
+        while (completedAnimatedDraws < animatedDraws && elapsed < timeout)
+        {
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        if (completedAnimatedDraws < animatedDraws)
+        {
+            Debug.LogWarning(
+                $"[CardManager] 抽牌动画未在 {timeout:0.0}s 内全部完成，" +
+                $"已完成 {completedAnimatedDraws}/{animatedDraws}。");
         }
         NotifyUIUpdate();
     }
@@ -439,7 +473,7 @@ public class CardManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 出牌逻辑与复合效果结算
+    /// 兼容旧调用者的出牌入口。实际结算由 CardActionManager 顺序执行。
     /// </summary>
     public void PlayCard(
         CardData card,
@@ -447,14 +481,18 @@ public class CardManager : MonoBehaviour
         CardTarget target,
         IReadOnlyCollection<CellManager> castTargetCells = null)
     {
-        if (card == null || IsDealingCards) return;
+        TryPlayCard(card, cardUIObj, target, castTargetCells);
+    }
 
-        TurnManager turnManager = TurnManager.Instance;
-        if (turnManager != null &&
-            !turnManager.IsPlayerActionPhase &&
-            !turnManager.IsCounterPhase)
+    public bool TryPlayCard(
+        CardData card,
+        GameObject cardUIObj,
+        CardTarget target,
+        IReadOnlyCollection<CellManager> castTargetCells = null)
+    {
+        if (card == null)
         {
-            return;
+            return false;
         }
 
         GridManager gridManager = FindFirstObjectByType<GridManager>();
@@ -463,85 +501,155 @@ public class CardManager : MonoBehaviour
             target = CardTarget.FromCoord(gridManager, target.Coord);
         }
 
-        // 反击时间中不得绕过 UI 使用非反击卡，也不得在同一窗口使用第二张卡。
-        CounterTimeManager counterTimeManager = CounterTimeManager.Instance;
-        if (counterTimeManager != null &&
-            counterTimeManager.IsActive &&
-            !counterTimeManager.CanUseCard(card))
+        if (actionManager == null)
+        {
+            actionManager = CardActionManager.EnsureOn(this);
+        }
+
+        return actionManager != null &&
+               actionManager.TryEnqueue(new CardActionManager.CardPlayRequest(
+                   card,
+                   cardUIObj,
+                   target,
+                   castTargetCells));
+    }
+
+    public bool ContainsInHand(CardData card)
+    {
+        return card != null && hand.Contains(card);
+    }
+
+    public void AddCardReferenceToHand(CardData card)
+    {
+        if (card == null || hand.Contains(card))
         {
             return;
         }
 
-        CombatStatsManager combatStats = CombatStatsManager.Instance;
-        if (combatStats == null) return;
+        hand.Add(card);
+    }
 
-        bool isVariableCost = card.IsVariableCost;
-        int repeatCount = isVariableCost ? combatStats.currentEnergy : 1;
-        if (repeatCount <= 0) return;
+    public void ClearHandReferences()
+    {
+        hand.Clear();
+        NotifyUIUpdate();
+    }
 
-        if (!isVariableCost && !combatStats.ConsumeEnergy(card.GetEffectiveCost()))
+    public bool ReserveCardFromHand(CardData card)
+    {
+        if (card == null || !hand.Remove(card))
         {
-            return;
+            return false;
         }
 
+        NotifyUIUpdate();
+        return true;
+    }
+
+    public void BeginCardAction(CardData card)
+    {
         int cardsPlayedBeforeThisCard = cardsPlayedThisTurn;
         cardsPlayedThisTurn++;
         CardPlayed?.Invoke(card, cardsPlayedBeforeThisCard);
+        AbilityCore.NotifyCardPlayed(
+            card,
+            actionManager != null && actionManager.ActiveContext != null
+                ? actionManager.ActiveContext.Target
+                : CardTarget.FromGrid(FindFirstObjectByType<GridManager>(), playStartGrid));
+    }
 
-        bool hasExtraEffects = card.extraEffects != null && card.extraEffects.Count > 0;
-        bool cardHasAbility = AbilityCore.HasAbilityEffect(card);
+    public void SetPlayStart(Vector2Int startGrid, CellManager startCell)
+    {
+        playStartGrid = startGrid;
+        playStartCell = startCell;
+    }
 
-        // 卡牌表现由动画与特效系统协同调度
-        CardAnimationCore.PlayAll(card, target.Grid);
-        CardVFXCore.PlayAll(card, target.Grid);
-        AbilityCore.NotifyCardPlayed(card, target);
-
-        for (int repetition = 0; repetition < repeatCount; repetition++)
+    public void CommitPlayedCard(CardData card)
+    {
+        if (card == null)
         {
-            if (isVariableCost && !combatStats.ConsumeEnergy(1))
-            {
-                break;
-            }
-
-            playStartGrid = GetPlayerGridPosition();
-            PlayerMoveController moveController = FindFirstObjectByType<PlayerMoveController>();
-            playStartCell = moveController != null ? moveController.PlayerOccupiedCell : null;
-            ResolveCardEffects(card, target, castTargetCells, hasExtraEffects);
+            return;
         }
 
-        // 从手牌数据中移除
-        hand.Remove(card);
-
-        if (cardHasAbility)
+        bool cardHasAbility = AbilityCore.HasAbilityEffect(card);
+        if (cardHasAbility || card.type == CardType.Ability)
         {
-            exhaustPile.Add(card);
+            if (!exhaustPile.Contains(card))
+            {
+                exhaustPile.Add(card);
+            }
         }
         else if (card.type == CardType.Special)
         {
             Debug.Log($"{card.cardName} 是 Special 卡牌，用完即销毁。");
         }
-        else if (card.type == CardType.Ability)
-        {
-            exhaustPile.Add(card);
-        }
-        else
+        else if (!discardPile.Contains(card))
         {
             discardPile.Add(card);
         }
 
-        CardUI cardUI = cardUIObj != null ? cardUIObj.GetComponent<CardUI>() : null;
-        if (cardUI != null && HandCardArcLayout.Instance != null)
+        CombatStatsManager.Instance?.TriggerStatsChanged();
+        NotifyUIUpdate();
+    }
+
+    public bool DiscardCardFromHand(CardData card)
+    {
+        if (card == null || !hand.Remove(card))
         {
-            HandCardArcLayout.Instance.PlayCardDiscardAnimation(cardUI);
-        }
-        else if (cardUIObj != null)
-        {
-            Destroy(cardUIObj);
+            return false;
         }
 
-        combatStats.TriggerStatsChanged();
+        if (card.type != CardType.Special && !discardPile.Contains(card))
+        {
+            discardPile.Add(card);
+        }
+
         NotifyUIUpdate();
-        CounterTimeManager.Instance?.NotifyCardPlayed(card);
+        return true;
+    }
+
+    public int DiscardRandomCards(int count)
+    {
+        if (count <= 0)
+        {
+            return 0;
+        }
+
+        int discarded = 0;
+        while (discarded < count)
+        {
+            List<int> candidates = new List<int>();
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (hand[i] != null && hand[i].type != CardType.Special)
+                {
+                    candidates.Add(i);
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                break;
+            }
+
+            int handIndex = candidates[Random.Range(0, candidates.Count)];
+            CardData card = hand[handIndex];
+            hand.RemoveAt(handIndex);
+            if (!discardPile.Contains(card))
+            {
+                discardPile.Add(card);
+            }
+            discarded++;
+        }
+
+        if (discarded > 0)
+        {
+            RefreshHandUI();
+            CombatStatsManager.Instance?.TriggerStatsChanged();
+            NotifyUIUpdate();
+        }
+
+        return discarded;
     }
 
     private void ResolveCardEffects(

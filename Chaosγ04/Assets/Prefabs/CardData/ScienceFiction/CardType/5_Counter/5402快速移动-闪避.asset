@@ -28,6 +28,7 @@ MonoBehaviour:
   drawAmount: 0
   discardAmount: 0
   sturdy: 0
+  attackBuffChange: 0
   combo: 0
   rangeType: 3
   rangeDistance: 1
@@ -44,6 +45,9 @@ MonoBehaviour:
   - effectScript: {fileID: 11500000, guid: b3a9ac4edf976ec49bc9e540d4e633c8, type: 3}
     effectTypeName: AstralTeleportVFX, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
       PublicKeyToken=null
+  resolutionSteps: []
+  animationDuration: 0.7
+  actionTailDelay: 0.05
   hitVFXPrefab: {fileID: 0}
   hitVFXOffset: {x: 0, y: 0.5, z: 0}
   gridStyle: {fileID: 11400000, guid: c7730a9b49b1f8244b410ce1e2e6542b, type: 2}

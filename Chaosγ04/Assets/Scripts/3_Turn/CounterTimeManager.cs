@@ -31,8 +31,11 @@ public class CounterTimeManager : MonoBehaviour
     [SerializeField] private Button abandonCounterButton;
 
     [Header("反击视角聚焦")]
+    [Tooltip("用于解析玩家所在格和计算反击镜头聚焦位置；留空时运行时自动查找")]
     [SerializeField] private GridManager gridManager;
+    [Tooltip("用于读取玩家当前格和移动状态；留空时运行时自动查找")]
     [SerializeField] private PlayerMoveController playerMoveController;
+    [Tooltip("反击开始时，镜头聚焦到玩家所在格所需的时间，单位为秒")]
     [SerializeField, Min(0f)] private float focusDuration = 0.4f;
 
     private CounterTimeState state = CounterTimeState.Inactive;

@@ -121,7 +121,8 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
     {
         bool isDealingCards =
             CardManager.Instance != null &&
-            CardManager.Instance.IsDealingCards;
+            (CardManager.Instance.IsDealingCards ||
+             CardManager.Instance.IsCardActionInProgress);
         bool isOutsidePlayerActionPhase =
             TurnManager.Instance != null &&
             !TurnManager.Instance.IsPlayerActionPhase;
@@ -313,7 +314,10 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         {
             HideAllMovementPreviews();
             ClearActionPointPreview();
-            StartCoroutine(MovePlayerByCardRoutine(startCell, targetCell));
+            StartCoroutine(MovePlayerByCardRoutine(
+                startCell,
+                targetCell,
+                deferFinalCommit: false));
         }
         else
         {
@@ -322,7 +326,47 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         }
     }
 
-    private IEnumerator MovePlayerByCardRoutine(CellManager startCell, CellManager endCell)
+    public IEnumerator MoveCardToTargetCellRoutine(
+        CellManager targetCell,
+        Action<bool> onFinished = null)
+    {
+        if (visualManager == null || visualManager.GridManager == null)
+        {
+            onFinished?.Invoke(false);
+            yield break;
+        }
+
+        CellManager startCell = playerOccupiedCell;
+        if (startCell == null)
+        {
+            startCell = visualManager.GridManager.GetClosestCellAt(
+                playerTransform.position);
+        }
+
+        if (startCell == null || targetCell == null)
+        {
+            Debug.LogWarning(
+                $"[PlayerMoveController] 无法找到卡牌移动的起始格或目标格 " +
+                $"[{targetCell?.Coord}]。");
+            onFinished?.Invoke(false);
+            yield break;
+        }
+
+        HideAllMovementPreviews();
+        ClearActionPointPreview();
+        yield return MovePlayerByCardRoutine(
+            startCell,
+            targetCell,
+            deferFinalCommit: true);
+        onFinished?.Invoke(
+            playerOccupiedCell == targetCell &&
+            !isMoving);
+    }
+
+    private IEnumerator MovePlayerByCardRoutine(
+        CellManager startCell,
+        CellManager endCell,
+        bool deferFinalCommit)
     {
         if (playerTransform == null) yield break;
 
@@ -366,8 +410,19 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
             playerTransform.position = targetPos;
             var (nx, nz) = visualManager.GridManager.GetCellGridPosition(next);
-            playerGridPos = new Vector2Int(nx, nz);
-            SetPlayerOccupiedCell(next);
+            if (!deferFinalCommit)
+            {
+                playerGridPos = new Vector2Int(nx, nz);
+                SetPlayerOccupiedCell(next);
+            }
+        }
+
+        if (deferFinalCommit)
+        {
+            var (endX, endZ) =
+                visualManager.GridManager.GetCellGridPosition(endCell);
+            playerGridPos = new Vector2Int(endX, endZ);
+            SetPlayerOccupiedCell(endCell);
         }
 
         isMoving = false;

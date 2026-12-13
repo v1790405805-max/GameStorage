@@ -191,6 +191,7 @@ public class TurnManager : MonoBehaviour
         }
 
         PlayerBuffManager.Instance?.SetSturdy(saveObj.savedSturdy);
+        PlayerBuffManager.Instance?.SetAttackBuff(saveObj.savedAttackBuff);
 
         saveObj.hasSavedGame = false;
         currentTurn = TurnState.Player;
@@ -208,6 +209,13 @@ public class TurnManager : MonoBehaviour
 
     public void OnEndRoundButtonPressed()
     {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            Debug.LogWarning("卡牌行动尚未完成，不能结束回合。");
+            return;
+        }
+
         if (!IsPlayerActionPhase)
         {
             Debug.LogWarning("只有玩家行动阶段可以结束回合。");
@@ -219,6 +227,13 @@ public class TurnManager : MonoBehaviour
 
     public void SetTurn(TurnState newTurn)
     {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            Debug.LogWarning("[TurnManager] 卡牌行动期间禁止切换回合。");
+            return;
+        }
+
         if (CombatStatsManager.Instance != null && CombatStatsManager.Instance.currentHP <= 0)
         {
             return;
@@ -334,6 +349,12 @@ public class TurnManager : MonoBehaviour
                     CombatStatsManager.Instance.currentHP <= 0)
                 {
                     yield break;
+                }
+
+                while (CardManager.Instance != null &&
+                       CardManager.Instance.IsCardActionInProgress)
+                {
+                    yield return null;
                 }
 
                 var monsterMgr = enemyBehaviours[enemyBehaviourIndex];
