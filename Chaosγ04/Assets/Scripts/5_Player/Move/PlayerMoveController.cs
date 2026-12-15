@@ -39,7 +39,10 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
     public Transform PlayerTransform => playerTransform;
     public CellManager PlayerOccupiedCell => playerOccupiedCell;
     public bool HasActiveMovementSelection => currentClickedCell != null;
+    private bool IsChoosingOrientation => PlayerOrientationController.Instance != null &&
+        PlayerOrientationController.Instance.ButtonsVisible;
     public bool IsMovementFlowActive =>
+        IsChoosingOrientation ||
         currentClickedCell != null ||
         hasPendingMoveFacing ||
         isMoving ||
@@ -253,11 +256,16 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
     {
         get
         {
-            if (isMoving || hasPendingMoveFacing)
+            if (isMoving || hasPendingMoveFacing || IsChoosingOrientation)
                 return false;
 
             return currentClickedCell == null || movementModeEnteredFrame == Time.frameCount;
         }
+    }
+
+    internal void SuppressMapFocusUntilRelease()
+    {
+        suppressMapFocusUntilRelease = true;
     }
 
     /// <summary>
@@ -461,7 +469,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             }
         }
 
-        if (hasPendingMoveFacing)
+        if (hasPendingMoveFacing || IsChoosingOrientation)
             return;
 
         if (IsPointerOverBlockingUI())
@@ -488,7 +496,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             Mouse.current.leftButton.wasPressedThisFrame &&
             IsPlayerGridCell(hoverCell))
         {
-            suppressMapFocusUntilRelease = true;
+            SuppressMapFocusUntilRelease();
             ClearClickedGrid();
             return;
         }
@@ -606,7 +614,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         StartCoroutine(MovePlayerAlongPathRoutine(startCell, endCell, reachableGridSet));
     }
 
-    private bool IsPointerOverBlockingUI()
+    internal bool IsPointerOverBlockingUI()
     {
         if (EventSystem.current == null || Mouse.current == null)
         {
