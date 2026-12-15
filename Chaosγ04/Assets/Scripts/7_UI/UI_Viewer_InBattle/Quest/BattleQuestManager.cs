@@ -59,6 +59,7 @@ public class BattleQuestManager : MonoBehaviour
     [Header("关卡任务阶段配置（普通关配1个阶段，教学关配多个阶段）")]
     public List<QuestStageData> stages = new List<QuestStageData>();
 
+    private CanvasGroup panelCanvasGroup;
     private int currentStageIndex = 0;
     private bool isTransitioningStage = false;
     private bool tutorialCounterCardPlayed = false;
@@ -75,6 +76,12 @@ public class BattleQuestManager : MonoBehaviour
         {
             panelShownPos = questPanelRoot.anchoredPosition;
             panelHiddenPos = new Vector2(panelShownPos.x + hiddenOffsetX, panelShownPos.y);
+
+            panelCanvasGroup = questPanelRoot.GetComponent<CanvasGroup>();
+            if (panelCanvasGroup == null)
+            {
+                panelCanvasGroup = questPanelRoot.gameObject.AddComponent<CanvasGroup>();
+            }
         }
     }
 
@@ -116,8 +123,15 @@ public class BattleQuestManager : MonoBehaviour
         if (questPanelRoot == null) return;
 
         questPanelRoot.DOKill();
-        questPanelRoot.gameObject.SetActive(true); // 始终保持激活，防止禁用挂载在子物体上的脚本
+        questPanelRoot.gameObject.SetActive(true);
         questPanelRoot.anchoredPosition = visible ? panelShownPos : panelHiddenPos;
+
+        if (panelCanvasGroup != null)
+        {
+            panelCanvasGroup.DOKill();
+            panelCanvasGroup.alpha = visible ? 1f : 0f;
+            panelCanvasGroup.blocksRaycasts = visible;
+        }
     }
 
     private void SlidePanelIn(Action onComplete = null)
@@ -132,6 +146,15 @@ public class BattleQuestManager : MonoBehaviour
         questPanelRoot.DOKill();
         questPanelRoot.gameObject.SetActive(true);
         questPanelRoot.anchoredPosition = panelHiddenPos;
+
+        if (panelCanvasGroup != null)
+        {
+            panelCanvasGroup.DOKill();
+            panelCanvasGroup.alpha = 0f;
+            panelCanvasGroup.blocksRaycasts = true;
+            panelCanvasGroup.DOFade(1f, slideDuration).SetEase(Ease.OutCubic);
+        }
+
         questPanelRoot.DOAnchorPos(panelShownPos, slideDuration)
             .SetEase(Ease.OutCubic)
             .OnComplete(() => onComplete?.Invoke());
@@ -147,13 +170,18 @@ public class BattleQuestManager : MonoBehaviour
 
         isPanelShown = false;
         questPanelRoot.DOKill();
-        questPanelRoot.DOAnchorPos(panelHiddenPos, slideDuration * 0.85f)
+        float outDuration = slideDuration * 0.85f;
+
+        if (panelCanvasGroup != null)
+        {
+            panelCanvasGroup.DOKill();
+            panelCanvasGroup.blocksRaycasts = false;
+            panelCanvasGroup.DOFade(0f, outDuration).SetEase(Ease.InCubic);
+        }
+
+        questPanelRoot.DOAnchorPos(panelHiddenPos, outDuration)
             .SetEase(Ease.InCubic)
-            .OnComplete(() =>
-            {
-                // 删掉这里的 SetActive(false)，只移出屏幕外即可
-                onComplete?.Invoke();
-            });
+            .OnComplete(() => onComplete?.Invoke());
     }
 
     private void LoadStage(int index, bool playFlash)
