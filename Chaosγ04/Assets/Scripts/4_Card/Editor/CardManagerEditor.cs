@@ -21,6 +21,9 @@ public class CardManagerEditor : Editor
         {
             EditorGUILayout.IntField("ComboCount", cardManager.ComboCount);
             EditorGUILayout.IntField("NextCombo", cardManager.NextCombo);
+            EditorGUILayout.Toggle(
+                "Card Action In Progress",
+                cardManager.IsCardActionInProgress);
         }
 
         if (Application.isPlaying)

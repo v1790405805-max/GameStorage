@@ -6,11 +6,11 @@ public class BattleConditionManager : MonoBehaviour
 {
     public static BattleConditionManager Instance { get; private set; }
 
-    [Header("½áËãUIÒıÓÃ")]
-    public BattleRewardUI rewardUI; // ÆÕÍ¨Õ½¶·µÄ½±ÀøUI
+    [Header("ç»“ç®—UIå¼•ç”¨")]
+    public BattleRewardUI rewardUI; // æ™®é€šæˆ˜æ–—çš„å¥–åŠ±UI
 
-    [Header("³¡¾°Ìø×ªÅäÖÃ")]
-    [Tooltip("´óµØÍ¼³¡¾°µÄÃû³Æ")]
+    [Header("åœºæ™¯è·³è½¬é…ç½®")]
+    [Tooltip("å¤§åœ°å›¾åœºæ™¯çš„åç§°")]
     public string mapSceneName = "1_Map_Scene";
 
     private bool isBattleEnded = false;
@@ -38,37 +38,66 @@ public class BattleConditionManager : MonoBehaviour
 
     private IEnumerator DelayCheckWinRoutine()
     {
+        yield return new WaitUntil(() =>
+            CardManager.Instance == null ||
+            !CardManager.Instance.IsCardActionInProgress);
         yield return new WaitForEndOfFrame();
 
-        if (MonsterIdentitySystem.Instance.MonsterCount <= 0)
+        if (MonsterIdentitySystem.Instance.MonsterCount <= 0 ||
+            AreAllRegisteredMonstersDead())
         {
             TriggerVictory();
         }
+    }
+
+    private static bool AreAllRegisteredMonstersDead()
+    {
+        MonsterIdentitySystem system = MonsterIdentitySystem.Instance;
+        if (system == null)
+        {
+            return true;
+        }
+
+        foreach (MonsterIdentityManager monster in system.GetAllMonsters())
+        {
+            if (monster == null)
+            {
+                continue;
+            }
+
+            MonsterStats stats = monster.GetComponent<MonsterStats>();
+            if (stats == null || !stats.IsDead)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void TriggerVictory()
     {
         if (isBattleEnded) return;
         isBattleEnded = true;
-        Debug.Log("¡¾Õ½¶·½áÊø¡¿Íæ¼ÒÊ¤Àû£¡");
+        Debug.Log("ã€æˆ˜æ–—ç»“æŸã€‘ç©å®¶èƒœåˆ©ï¼");
 
         // ==========================================
-        // ¡¾ºËĞÄĞŞ¸Ä¡¿Èç¹ûÊÇ Boss Õ½Ê¤Àû
+        // ã€æ ¸å¿ƒä¿®æ”¹ã€‘å¦‚æœæ˜¯ Boss æˆ˜èƒœåˆ©
         // ==========================================
         if (RunDataManager.Instance != null && RunDataManager.Instance.currentNodeType == MapNodeType.Boss)
         {
-            Debug.Log("¡¾Õ½¶·½áÊø¡¿Boss ±»»÷°Ü£¬ÉèÖÃÍ¨¹Ø±ê¼Ç£¬×¼±¸·µ»Ø´óµØÍ¼µ¯³ö½áËã£¡");
+            Debug.Log("ã€æˆ˜æ–—ç»“æŸã€‘Boss è¢«å‡»è´¥ï¼Œè®¾ç½®é€šå…³æ ‡è®°ï¼Œå‡†å¤‡è¿”å›å¤§åœ°å›¾å¼¹å‡ºç»“ç®—ï¼");
 
-            // 1. ÉèÖÃ¿ç³¡¾°Í¨¹Ø±ê¼Ç
+            // 1. è®¾ç½®è·¨åœºæ™¯é€šå…³æ ‡è®°
             RunDataManager.Instance.pendingVictorySummary = true;
 
-            // 2. Ö±½ÓÇĞ»Ø´óµØÍ¼³¡¾°
+            // 2. ç›´æ¥åˆ‡å›å¤§åœ°å›¾åœºæ™¯
             SceneManager.LoadScene(mapSceneName);
             return;
         }
 
         // ==========================================
-        // ÆÕÍ¨Õ½¶·Ê¤ÀûÁ÷³Ì
+        // æ™®é€šæˆ˜æ–—èƒœåˆ©æµç¨‹
         // ==========================================
         if (rewardUI != null)
         {
@@ -80,7 +109,7 @@ public class BattleConditionManager : MonoBehaviour
     {
         if (isBattleEnded) return;
         isBattleEnded = true;
-        Debug.Log("¡¾Õ½¶·½áÊø¡¿Íæ¼ÒÊ§°Ü£¡");
+        Debug.Log("ã€æˆ˜æ–—ç»“æŸã€‘ç©å®¶å¤±è´¥ï¼");
 
         if (rewardUI != null)
         {

@@ -1,21 +1,12 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// ¹ÒÔØÔÚ Player ÎïÌåÉÏ£º½ÓÊÕ¶¯»­¹Ø¼üÖ¡ÊÂ¼ş OnHit£¬½«¿ÛÑªÓëÊÜ»÷·´À¡ÑÏ¸ñÍ¬²½µ½ÃüÖĞÊ±¿Ì
+/// å…¼å®¹æ—§æ•ˆæœè„šæœ¬çš„å‘½ä¸­å›è°ƒç™»è®°å…¥å£ã€‚å®é™…å‘½ä¸­æ—¶æœºç”± CardActionManager æ—¶é—´è½´å†³å®šã€‚
 /// </summary>
 public class PlayerCombatReceiver : MonoBehaviour
 {
     public static PlayerCombatReceiver Instance { get; private set; }
-
-    private readonly List<Action> pendingHitActions = new List<Action>();
-    private Coroutine fallbackCoroutine;
-
-    [Header("·À¿¨ËÀ±£µ×")]
-    [Tooltip("Èô¶¯»­Î´ÅäÖÃ OnHit ¹Ø¼üÖ¡£¬³¬Ê±ºó½«×Ô¶¯Ç¿ÖÆÖ´ĞĞÉËº¦½áËã£¬·ÀÖ¹ÓÎÏ·¿¨ËÀ")]
-    [SerializeField] private float fallbackTimeout = 0.4f;
 
     private void Awake()
     {
@@ -31,71 +22,33 @@ public class PlayerCombatReceiver : MonoBehaviour
     }
 
     /// <summary>
-    /// ¾²Ì¬µ÷ÓÃÈë¿Ú£º½«ÉËº¦ĞĞÎª¹ÒÆğ£¬µÈ´ı¶¯»­ÃüÖĞ
+    /// æ—§æ•ˆæœé€šè¿‡æ­¤å…¥å£ç™»è®°å‘½ä¸­å›è°ƒï¼Œç»Ÿä¸€ç»“ç®—å™¨åœ¨ AttackHit æ­¥éª¤ä¸­è§¦å‘ã€‚
     /// </summary>
     public static void ExecuteOnHit(Action action)
     {
         if (action == null) return;
 
-        if (Instance != null)
+        if (CardActionManager.Instance != null &&
+            CardActionManager.Instance.ActiveContext != null)
         {
-            Instance.RegisterPendingAction(action);
+            CardActionManager.Instance.RegisterLegacyHitCallback(action);
         }
         else
         {
-            // ³¡¾°ÎŞ PlayerCombatReceiver Ê±Ö±½ÓÖ´ĞĞ±£µ×
             action.Invoke();
         }
     }
 
     public void RegisterPendingAction(Action action)
     {
-        pendingHitActions.Add(action);
-
-        // Æô¶¯/Ë¢ĞÂ±£µ×µ¹¼ÆÊ±
-        if (fallbackCoroutine != null)
-        {
-            StopCoroutine(fallbackCoroutine);
-        }
-        fallbackCoroutine = StartCoroutine(FallbackRoutine());
+        ExecuteOnHit(action);
     }
 
     /// <summary>
-    /// ¡¾ºËĞÄ¶¯»­ÊÂ¼ş¡¿ÔÚ Unity Animation ´°¿ÚÖĞµ¶ÈĞ¿³ÖĞÖ¡Ìí¼Ó Event£¬º¯ÊıÃûÌî OnHit
+    /// ä¿ç•™æ—§åŠ¨ç”»äº‹ä»¶æ–¹æ³•ï¼Œé¿å…å·²æœ‰ Clip çš„ OnHit Event æŠ¥é”™ã€‚
     /// </summary>
     public void OnHit()
     {
-        TriggerPendingActions();
-    }
-
-    private void TriggerPendingActions()
-    {
-        if (fallbackCoroutine != null)
-        {
-            StopCoroutine(fallbackCoroutine);
-            fallbackCoroutine = null;
-        }
-
-        if (pendingHitActions.Count > 0)
-        {
-            List<Action> actionsToExecute = new List<Action>(pendingHitActions);
-            pendingHitActions.Clear();
-
-            foreach (var act in actionsToExecute)
-            {
-                act?.Invoke();
-            }
-        }
-    }
-
-    private IEnumerator FallbackRoutine()
-    {
-        yield return new WaitForSeconds(fallbackTimeout);
-
-        if (pendingHitActions.Count > 0)
-        {
-            Debug.LogWarning("[PlayerCombatReceiver] ³¬Ê±Î´´¥·¢ OnHit ¶¯»­ÊÂ¼ş£¬ÒÑÆô¶¯±£µ×¿ÛÑª£¡Çë¼ì²é Player µ±Ç°¹¥»÷¶¯»­Æ¬¶ÎÊÇ·ñÌí¼ÓÁË OnHit ¹Ø¼üÖ¡¡£");
-            TriggerPendingActions();
-        }
+        // Settlement timing is owned by CardActionManager's explicit timeline.
     }
 }

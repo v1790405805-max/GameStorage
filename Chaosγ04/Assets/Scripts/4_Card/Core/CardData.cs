@@ -51,7 +51,8 @@ public enum CardEffectType
     DrawCard = 1 << 6,   // 摸牌
     DiscardCard = 1 << 7,   // 弃牌
     Sturdy = 1 << 8,   // 坚固（提高之后获得的护甲值）
-    Combo = 1 << 9    // 连击（本回合已打出卡牌数达到要求）
+    Combo = 1 << 9,    // 连击（本回合已打出卡牌数达到要求）
+    AttackBuff = 1 << 10 // 玩家攻击增益
 }
 
 [Serializable]
@@ -72,6 +73,15 @@ public struct CardPresentationEffectReference
 
     [HideInInspector]
     public string effectTypeName;
+}
+
+[Serializable]
+public sealed class CardResolutionStep
+{
+    [Tooltip("从卡牌行动开始到该命中帧的等待时间")]
+    [Min(0f)] public float delay;
+    [Tooltip("到达该命中帧时执行的效果类型，只能选择卡牌已启用的数值效果")]
+    public CardEffectType effectType = CardEffectType.Attack;
 }
 
 /// <summary>
@@ -120,6 +130,8 @@ public class CardData : ScriptableObject
     public int discardAmount;
     [Tooltip("坚固值（正数增加之后获得的护甲值）")]
     public int sturdy;
+    [Tooltip("玩家攻击增益变化值（正数增加，负数减少）")]
+    public int attackBuffChange;
     [Tooltip("连击需求：本回合第几张及之后可以满足该连击条件")]
     public int combo;
 
@@ -139,6 +151,14 @@ public class CardData : ScriptableObject
     [Tooltip("按顺序拖拽 CardVFXCore 子类脚本（.cs）挂载此卡牌的特效表现")]
     public List<CardPresentationEffectReference> vfxEffects = new List<CardPresentationEffectReference>();
 
+    [Tooltip("留空时等待 Animation Duration 后结算一次 CardData.damage；配置后按每个命中帧结算")]
+    public List<CardResolutionStep> resolutionSteps = new List<CardResolutionStep>();
+    [FormerlySerializedAs("presentationDuration")]
+    [Tooltip("完成这张卡牌动画所需的播放时间")]
+    [Min(0f)] public float animationDuration = 0.9f;
+    [Tooltip("所有轨道完成后的额外收尾等待")]
+    [Min(0f)] public float actionTailDelay = 0.05f;
+
     [Header("命中受击表现 (按招式差异化定制)")]
     [Tooltip("卡牌命中目标时在目标身上生成的受击爆点预制体（如刺击切痕、爆炸等）")]
     public GameObject hitVFXPrefab;
@@ -146,6 +166,8 @@ public class CardData : ScriptableObject
     [Tooltip("受击特效在目标身上的局部高度偏移，通常 Y 设为 0.5 左右（对齐怪物胸口）")]
     public Vector3 hitVFXOffset = new Vector3(0f, 0.5f, 0f);
 
+
+    [Header("范围显示样式")]
     [Tooltip("拖拽此卡牌时使用的 Grid 高亮样式资产（GridStyleData）。\n留空则不显示范围高亮。")]
     public GridStyleData gridStyle;
 
@@ -181,6 +203,30 @@ public class CardData : ScriptableObject
     public string GetCostDisplayText() => IsVariableCost ? "X" : GetEffectiveCost().ToString();
 
     public int GetEffectiveMoveDistance() => Mathf.Max(0, moveDistance + GetTotalMoveDistanceModifier());
+
+    public const CardEffectType InstantEffectMask =
+        CardEffectType.Defense |
+        CardEffectType.Health |
+        CardEffectType.Energy |
+        CardEffectType.ActionPoint |
+        CardEffectType.DrawCard |
+        CardEffectType.DiscardCard |
+        CardEffectType.Sturdy |
+        CardEffectType.AttackBuff;
+
+    public int GetEffectValue(CardEffectType effectType)
+    {
+        if (effectType.HasFlag(CardEffectType.Attack)) return damage;
+        if (effectType.HasFlag(CardEffectType.Defense)) return armor;
+        if (effectType.HasFlag(CardEffectType.Health)) return healthChange;
+        if (effectType.HasFlag(CardEffectType.Energy)) return energyChange;
+        if (effectType.HasFlag(CardEffectType.ActionPoint)) return actionPointChange;
+        if (effectType.HasFlag(CardEffectType.DrawCard)) return drawAmount;
+        if (effectType.HasFlag(CardEffectType.DiscardCard)) return discardAmount;
+        if (effectType.HasFlag(CardEffectType.Sturdy)) return sturdy;
+        if (effectType.HasFlag(CardEffectType.AttackBuff)) return attackBuffChange;
+        return 0;
+    }
 
     public int GetEffectiveRangeDistance()
     {
@@ -269,6 +315,7 @@ public class CardData : ScriptableObject
         clone.drawAmount = drawAmount;
         clone.discardAmount = discardAmount;
         clone.sturdy = sturdy;
+        clone.attackBuffChange = attackBuffChange;
         clone.combo = combo;
         clone.rangeType = rangeType;
         clone.rangeDistance = rangeDistance;
@@ -276,6 +323,15 @@ public class CardData : ScriptableObject
         clone.gridStyle = gridStyle;
         clone.counterGridStyle = counterGridStyle;
         clone.description = description;
+        clone.resolutionSteps = resolutionSteps == null
+            ? new List<CardResolutionStep>()
+            : resolutionSteps.ConvertAll(step => step == null ? null : new CardResolutionStep
+            {
+                delay = step.delay,
+                effectType = step.effectType
+            });
+        clone.animationDuration = animationDuration;
+        clone.actionTailDelay = actionTailDelay;
 
         // 深拷贝受击特效引用与偏移量
         clone.hitVFXPrefab = hitVFXPrefab;

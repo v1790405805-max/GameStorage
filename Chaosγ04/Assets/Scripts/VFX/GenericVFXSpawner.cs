@@ -3,33 +3,33 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Í¨ÓÃ¶¯»­ÌØĞ§Éú³ÉÆ÷£¬¹ÒÔØÔÚÓµÓĞ Animator µÄ½ÇÉ«ÉíÉÏ
+/// é€šç”¨åŠ¨ç”»ç‰¹æ•ˆç”Ÿæˆå™¨ï¼ŒæŒ‚è½½åœ¨æ‹¥æœ‰ Animator çš„è§’è‰²èº«ä¸Š
 /// </summary>
 public class GenericVFXSpawner : MonoBehaviour
 {
     [System.Serializable]
     public class VFXEntry
     {
-        [Tooltip("ÌØĞ§±êÊ¶·û£¬ĞèÓë¿¨ÅÆ»ò¶¯»­ÊÂ¼şÖĞÌîĞ´µÄÃû³ÆÒ»ÖÂ")]
+        [Tooltip("ç‰¹æ•ˆæ ‡è¯†ç¬¦ï¼Œéœ€ä¸å¡ç‰Œæˆ–åŠ¨ç”»äº‹ä»¶ä¸­å¡«å†™çš„åç§°ä¸€è‡´")]
         public string vfxName;
 
-        [Tooltip("ÌØĞ§Ô¤ÖÆÌå")]
+        [Tooltip("ç‰¹æ•ˆé¢„åˆ¶ä½“")]
         public GameObject vfxPrefab;
 
-        [Tooltip("Éú³ÉÎ»ÖÃµÄ¹Òµã£¨Èç Sword Slash Shooter / Stab Shooter£©¡£½öÈ¡ÆäÊÀ½ç×ø±ê")]
+        [Tooltip("ç”Ÿæˆä½ç½®çš„æŒ‚ç‚¹ï¼ˆå¦‚ Sword Slash Shooter / Stab Shooterï¼‰ã€‚ä»…å–å…¶ä¸–ç•Œåæ ‡")]
         public Transform customSpawnPoint;
 
-        [Tooltip("Õë¶Ô¸ÃÌØĞ§µÄĞı×ª½Ç¶ÈÎ¢µ÷£¨Ó¦¶Ô²»Í¬ÃÀÊõÁ£×ÓµÄ³õÊ¼³¯Ïò²îÒì£©")]
+        [Tooltip("é’ˆå¯¹è¯¥ç‰¹æ•ˆçš„æ—‹è½¬è§’åº¦å¾®è°ƒï¼ˆåº”å¯¹ä¸åŒç¾æœ¯ç²’å­çš„åˆå§‹æœå‘å·®å¼‚ï¼‰")]
         public Vector3 rotationOffset = Vector3.zero;
 
-        [Tooltip("ÊÇ·ñ×÷Îª×ÓÎïÌå¸úËæ½ÇÉ«£¿")]
+        [Tooltip("æ˜¯å¦ä½œä¸ºå­ç‰©ä½“è·Ÿéšè§’è‰²ï¼Ÿ")]
         public bool attachToTransform = false;
 
-        [Tooltip("¶àÉÙÃëºó×Ô¶¯Ïú»Ù¸ÃÌØĞ§£¿")]
+        [Tooltip("å¤šå°‘ç§’åè‡ªåŠ¨é”€æ¯è¯¥ç‰¹æ•ˆï¼Ÿ")]
         public float destroyTime = 2f;
     }
 
-    [Header("½ÇÉ«µÄÌØĞ§¿â")]
+    [Header("è§’è‰²çš„ç‰¹æ•ˆåº“")]
     public List<VFXEntry> vfxList = new List<VFXEntry>();
 
     private struct PendingVFXData
@@ -92,7 +92,7 @@ public class GenericVFXSpawner : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         if (pendingVFXQueue.Count > 0)
         {
-            Debug.LogWarning("[GenericVFXSpawner] ½ÇÉ«¶¯×÷ÒÑ²¥·Å£¬µ«Î´¼ì²âµ½ Animation Event£¡ÒÑ×Ô¶¯±£µ×²¥·ÅÌØĞ§¡£");
+            Debug.LogWarning("[GenericVFXSpawner] è§’è‰²åŠ¨ä½œå·²æ’­æ”¾ï¼Œä½†æœªæ£€æµ‹åˆ° Animation Eventï¼å·²è‡ªåŠ¨ä¿åº•æ’­æ”¾ç‰¹æ•ˆã€‚");
             PlayVFX("Fallback");
         }
     }
@@ -110,17 +110,17 @@ public class GenericVFXSpawner : MonoBehaviour
                 Vector3 finalPosition = spawnPoint.position;
                 Quaternion finalRotation = spawnPoint.rotation;
 
-                // Í³Ò»ËÄÏò³¯Ïò¼ÆËã
+                // ç»Ÿä¸€å››å‘æœå‘è®¡ç®—
                 if (targetGrid.HasValue)
                 {
                     float yawAngle = Calculate4DirectionYaw(targetGrid.Value);
                     Quaternion yawRotation = Quaternion.Euler(0f, yawAngle, 0f);
 
-                    // 1. ·¢ÉäµãÎ»ÖÃÈÆ½ÇÉ«ÖĞĞÄ×ö²½½øĞı×ª
+                    // 1. å‘å°„ç‚¹ä½ç½®ç»•è§’è‰²ä¸­å¿ƒåšæ­¥è¿›æ—‹è½¬
                     Vector3 worldOffset = spawnPoint.position - transform.position;
                     finalPosition = transform.position + (yawRotation * worldOffset);
 
-                    // 2. ÌØĞ§³¯Ïò£º´¿¾»¶ÔÆëËÄÏò£¬²¢µş¼Ó¸ÃÌØĞ§×¨ÓÃµÄ rotationOffset
+                    // 2. ç‰¹æ•ˆæœå‘ï¼šçº¯å‡€å¯¹é½å››å‘ï¼Œå¹¶å åŠ è¯¥ç‰¹æ•ˆä¸“ç”¨çš„ rotationOffset
                     finalRotation = yawRotation * Quaternion.Euler(entry.rotationOffset);
                 }
 
@@ -134,7 +134,7 @@ public class GenericVFXSpawner : MonoBehaviour
                     vfxInstance = Instantiate(entry.vfxPrefab, finalPosition, finalRotation);
                 }
 
-                // ±£³Ö²ã¼¶¸ßÓÚ½ÇÉ«£¬·ÀÖ¹±»ÕÚµ²
+                // ä¿æŒå±‚çº§é«˜äºè§’è‰²ï¼Œé˜²æ­¢è¢«é®æŒ¡
                 Renderer[] renderers = vfxInstance.GetComponentsInChildren<Renderer>(true);
                 foreach (Renderer r in renderers)
                 {
@@ -149,7 +149,7 @@ public class GenericVFXSpawner : MonoBehaviour
             }
         }
 
-        Debug.LogWarning($"[GenericVFXSpawner] Î´ÄÜÔÚÌØĞ§¿âÖĞÕÒµ½ÃûÎª '{vfxName}' µÄÌØĞ§ÅäÖÃ£¡");
+        Debug.LogWarning($"[GenericVFXSpawner] æœªèƒ½åœ¨ç‰¹æ•ˆåº“ä¸­æ‰¾åˆ°åä¸º '{vfxName}' çš„ç‰¹æ•ˆé…ç½®ï¼");
     }
 
     private float Calculate4DirectionYaw(Vector2Int targetGrid)
@@ -165,14 +165,14 @@ public class GenericVFXSpawner : MonoBehaviour
 
         if (dir == Vector3.zero) return 0f;
 
-        // Ğ±45¶È±ê×¼ËÄÏò²½½ø
+        // æ–œ45åº¦æ ‡å‡†å››å‘æ­¥è¿›
         if (Mathf.Abs(dir.x) >= Mathf.Abs(dir.z))
         {
-            return dir.x > 0 ? 0f : 180f;   // ÓÒÏÂ (+X) / ×óÉÏ (-X)
+            return dir.x > 0 ? 0f : 180f;   // å³ä¸‹ (+X) / å·¦ä¸Š (-X)
         }
         else
         {
-            return dir.z > 0 ? 270f : 90f;  // ÓÒÉÏ (+Z) / ×óÏÂ (-Z)
+            return dir.z > 0 ? 270f : 90f;  // å³ä¸Š (+Z) / å·¦ä¸‹ (-Z)
         }
     }
 }

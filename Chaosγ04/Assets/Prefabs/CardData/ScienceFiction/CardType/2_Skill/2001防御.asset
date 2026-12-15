@@ -28,6 +28,7 @@ MonoBehaviour:
   drawAmount: 0
   discardAmount: 0
   sturdy: 0
+  attackBuffChange: 0
   combo: 0
   rangeType: 0
   rangeDistance: 0
@@ -41,7 +42,13 @@ MonoBehaviour:
   - effectScript: {fileID: 11500000, guid: 97f6561ec09c4aeaa47bbb0f3c33f105, type: 3}
     effectTypeName: ShieldVFX, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
       PublicKeyToken=null
+  resolutionSteps:
+  - delay: 0.25
+    effectType: 4
+  animationDuration: 0.9
+  actionTailDelay: 0.05
   hitVFXPrefab: {fileID: 0}
   hitVFXOffset: {x: 0, y: 0.5, z: 0}
   gridStyle: {fileID: 11400000, guid: 853c237319753544088890199db33ed8, type: 2}
+  counterGridStyle: {fileID: 0}
   description: "\u83B7\u5F974\u70B9\u62A4\u7532"

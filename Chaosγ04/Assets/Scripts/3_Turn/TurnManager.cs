@@ -29,6 +29,7 @@ public enum TurnPhase
 public class TurnManager : MonoBehaviour
 {
     public static TurnManager Instance { get; private set; }
+    public event Action<TurnState> TurnStateChanged;
 
     [Header("回合状态配置")]
     [SerializeField] private TurnState currentTurn = TurnState.Player;
@@ -60,6 +61,7 @@ public class TurnManager : MonoBehaviour
 
     private Coroutine enemyTurnCoroutine;
     private Coroutine drawPhaseWatcherCoroutine;
+    private int enemyBehaviourDeploymentHolds;
 
     private void Awake()
     {
@@ -164,6 +166,10 @@ public class TurnManager : MonoBehaviour
                     stats.currentArmor = savedData.armor;
                 }
 
+                MonsterCombatCycleAction combatCycle =
+                    targetMonster.GetComponentInChildren<MonsterCombatCycleAction>(true);
+                combatCycle?.RestoreIndex(savedData.combatCycleIndex);
+
                 unhandledSceneMonsters.Remove(targetMonster);
             }
         }
@@ -185,11 +191,13 @@ public class TurnManager : MonoBehaviour
         }
 
         PlayerBuffManager.Instance?.SetSturdy(saveObj.savedSturdy);
+        PlayerBuffManager.Instance?.SetAttackBuff(saveObj.savedAttackBuff);
 
         saveObj.hasSavedGame = false;
         currentTurn = TurnState.Player;
         SetPhase(TurnPhase.PlayerAction);
         SetGroupState(playerBehaviours, true);
+        TurnStateChanged?.Invoke(currentTurn);
 
         if (saveObj.savedTurnStartSnapshot != null && SLManager.Instance != null)
         {
@@ -201,6 +209,13 @@ public class TurnManager : MonoBehaviour
 
     public void OnEndRoundButtonPressed()
     {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            Debug.LogWarning("卡牌行动尚未完成，不能结束回合。");
+            return;
+        }
+
         if (!IsPlayerActionPhase)
         {
             Debug.LogWarning("只有玩家行动阶段可以结束回合。");
@@ -212,6 +227,13 @@ public class TurnManager : MonoBehaviour
 
     public void SetTurn(TurnState newTurn)
     {
+        if (CardManager.Instance != null &&
+            CardManager.Instance.IsCardActionInProgress)
+        {
+            Debug.LogWarning("[TurnManager] 卡牌行动期间禁止切换回合。");
+            return;
+        }
+
         if (CombatStatsManager.Instance != null && CombatStatsManager.Instance.currentHP <= 0)
         {
             return;
@@ -261,18 +283,7 @@ public class TurnManager : MonoBehaviour
         MapInspector.Instance?.SetMapMode(false);
         MapInspector.Instance?.FocusOnPlayerCell();
 
-        // ==========================================
-        // 【新增】：玩家回合开始，刷新全场怪物的攻击意图
-        // ==========================================
-        MonsterInfoUI[] allMonsterUIs = FindObjectsByType<MonsterInfoUI>(FindObjectsSortMode.None);
-        foreach (var monsterUI in allMonsterUIs)
-        {
-            MonsterAttackAction action = monsterUI.GetComponentInParent<MonsterAttackAction>();
-            if (action != null)
-            {
-                monsterUI.SetIntent(action.IntentType, action.IntentValue);
-            }
-        }
+        TurnStateChanged?.Invoke(currentTurn);
 
         if (CombatStatsManager.Instance != null)
         {
@@ -321,50 +332,71 @@ public class TurnManager : MonoBehaviour
         MapInspector.Instance?.SetMapMode(true);
         AbilityCore.NotifyEnemyTurnStarted();
 
-        // ==========================================
-        // 【新增】：怪物开始行动，隐藏意图图标
-        // ==========================================
-        MonsterInfoUI[] allMonsterUIs = FindObjectsByType<MonsterInfoUI>(FindObjectsSortMode.None);
-        foreach (var monsterUI in allMonsterUIs)
-        {
-            monsterUI.HideIntent();
-        }
+        TurnStateChanged?.Invoke(currentTurn);
 
         enemyTurnCoroutine = StartCoroutine(ExecuteEnemyTurnSequence());
     }
 
     private IEnumerator ExecuteEnemyTurnSequence()
     {
-        for (int i = 0; i < enemyBehaviours.Count; i++)
+        int enemyBehaviourIndex = 0;
+
+        while (true)
         {
-            if (CombatStatsManager.Instance != null && CombatStatsManager.Instance.currentHP <= 0)
+            while (enemyBehaviourIndex < enemyBehaviours.Count)
             {
-                yield break;
+                if (CombatStatsManager.Instance != null &&
+                    CombatStatsManager.Instance.currentHP <= 0)
+                {
+                    yield break;
+                }
+
+                while (CardManager.Instance != null &&
+                       CardManager.Instance.IsCardActionInProgress)
+                {
+                    yield return null;
+                }
+
+                var monsterMgr = enemyBehaviours[enemyBehaviourIndex];
+                enemyBehaviourIndex++;
+                if (monsterMgr == null)
+                {
+                    continue;
+                }
+
+                bool isFinished = false;
+                Action finishHandler = null;
+
+                finishHandler = () =>
+                {
+                    isFinished = true;
+                    monsterMgr.OnSequenceFinished -= finishHandler;
+                };
+
+                monsterMgr.OnSequenceFinished += finishHandler;
+                monsterMgr.OnTurnActivated();
+
+                yield return new WaitUntil(
+                    () => isFinished ||
+                          monsterMgr == null ||
+                          !monsterMgr.gameObject.activeInHierarchy);
+
+                if (!isFinished && monsterMgr != null)
+                {
+                    monsterMgr.OnSequenceFinished -= finishHandler;
+                }
             }
 
-            var monsterMgr = enemyBehaviours[i];
-            if (monsterMgr == null) continue;
-
-            bool isFinished = false;
-            Action finishHandler = null;
-
-            finishHandler = () =>
+            while (enemyBehaviourDeploymentHolds > 0)
             {
-                isFinished = true;
-                monsterMgr.OnSequenceFinished -= finishHandler;
-            };
+                yield return null;
+            }
 
-            monsterMgr.OnSequenceFinished += finishHandler;
-            monsterMgr.OnTurnActivated();
-
-            yield return new WaitUntil(
-                () => isFinished ||
-                      monsterMgr == null ||
-                      !monsterMgr.gameObject.activeInHierarchy);
-
-            if (!isFinished && monsterMgr != null)
+            // A deployment can add managers after the existing roster has been
+            // exhausted. Re-check before leaving the current enemy turn.
+            if (enemyBehaviourIndex >= enemyBehaviours.Count)
             {
-                monsterMgr.OnSequenceFinished -= finishHandler;
+                break;
             }
         }
 
@@ -478,6 +510,17 @@ public class TurnManager : MonoBehaviour
     {
         if (behaviour == null || enemyBehaviours.Contains(behaviour)) return;
         enemyBehaviours.Add(behaviour);
+    }
+
+    public void BeginEnemyBehaviourDeployment()
+    {
+        enemyBehaviourDeploymentHolds++;
+    }
+
+    public void EndEnemyBehaviourDeployment()
+    {
+        enemyBehaviourDeploymentHolds =
+            Mathf.Max(0, enemyBehaviourDeploymentHolds - 1);
     }
 
     public void UnregisterPlayerBehaviour(MonoBehaviour behaviour) => playerBehaviours.Remove(behaviour);

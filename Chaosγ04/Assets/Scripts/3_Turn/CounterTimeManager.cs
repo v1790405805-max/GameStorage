@@ -31,12 +31,15 @@ public class CounterTimeManager : MonoBehaviour
     [SerializeField] private Button abandonCounterButton;
 
     [Header("反击视角聚焦")]
+    [Tooltip("用于解析玩家所在格和计算反击镜头聚焦位置；留空时运行时自动查找")]
     [SerializeField] private GridManager gridManager;
+    [Tooltip("用于读取玩家当前格和移动状态；留空时运行时自动查找")]
     [SerializeField] private PlayerMoveController playerMoveController;
+    [Tooltip("反击开始时，镜头聚焦到玩家所在格所需的时间，单位为秒")]
     [SerializeField, Min(0f)] private float focusDuration = 0.4f;
 
     private CounterTimeState state = CounterTimeState.Inactive;
-    private MonsterAttackAction pendingAttack;
+    private MonsterCombatAction pendingAttack;
     private bool hasPlayedCard;
     private bool isCounterStageActive;
     private Tween focusTween;
@@ -141,7 +144,7 @@ public class CounterTimeManager : MonoBehaviour
     /// <summary>
     /// 在敌人已经选中玩家作为攻击目标、但尚未播放攻击动画时调用。
     /// </summary>
-    public bool TryOpen(MonsterAttackAction attackAction)
+    public bool TryOpen(MonsterCombatAction attackAction)
     {
         if (state != CounterTimeState.Inactive ||
             attackAction == null ||
@@ -332,7 +335,7 @@ public class CounterTimeManager : MonoBehaviour
         return cell.transform.position;
     }
 
-    public void CancelPending(MonsterAttackAction attackAction)
+    public void CancelPending(MonsterCombatAction attackAction)
     {
         if (pendingAttack != attackAction)
         {
@@ -422,7 +425,7 @@ public class CounterTimeManager : MonoBehaviour
         }
     }
 
-    private void BeginCounterTimeMask(MonsterAttackAction attackAction)
+    private void BeginCounterTimeMask(MonsterCombatAction attackAction)
     {
         EndCounterTimeMask();
 

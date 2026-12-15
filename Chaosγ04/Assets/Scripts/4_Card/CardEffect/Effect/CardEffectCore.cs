@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -112,5 +113,25 @@ public abstract class CardEffectCore : ScriptableObject
     public virtual bool Execute(CardData card, CardTarget target)
     {
         return Execute(card, target.Grid);
+    }
+
+    /// <summary>
+    /// 可等待执行入口。旧效果默认同步执行，新的异步效果可以覆盖此方法。
+    /// </summary>
+    public virtual IEnumerator ExecuteRoutine(
+        CardActionManager.CardActionContext context)
+    {
+        if (context == null)
+        {
+            yield break;
+        }
+
+        bool success = Execute(context.Card, context.Target);
+        if (!success)
+        {
+            Debug.LogWarning(
+                $"[CardEffectCore] 卡牌 [{context.Card.cardName}] 的额外效果 " +
+                $"[{GetType().Name}] 执行失败。");
+        }
     }
 }

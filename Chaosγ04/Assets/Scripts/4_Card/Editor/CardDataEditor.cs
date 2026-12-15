@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 
@@ -34,7 +35,11 @@ public class CardDataEditor : Editor
     private SerializedProperty drawAmount;
     private SerializedProperty discardAmount;
     private SerializedProperty sturdy;
+    private SerializedProperty attackBuffChange;
     private SerializedProperty combo;
+    private SerializedProperty resolutionSteps;
+    private SerializedProperty animationDuration;
+    private SerializedProperty actionTailDelay;
 
     // 范围
     private SerializedProperty rangeType;
@@ -73,7 +78,12 @@ public class CardDataEditor : Editor
         drawAmount = serializedObject.FindProperty("drawAmount");
         discardAmount = serializedObject.FindProperty("discardAmount");
         sturdy = serializedObject.FindProperty("sturdy");
+        attackBuffChange = serializedObject.FindProperty("attackBuffChange");
         combo = serializedObject.FindProperty("combo");
+        resolutionSteps = serializedObject.FindProperty("resolutionSteps");
+        animationDuration =
+            serializedObject.FindProperty("animationDuration");
+        actionTailDelay = serializedObject.FindProperty("actionTailDelay");
 
         rangeType = serializedObject.FindProperty("rangeType");
         rangeDistance = serializedObject.FindProperty("rangeDistance");
@@ -133,6 +143,7 @@ public class CardDataEditor : Editor
             if ((flags & CardEffectType.DrawCard) != 0) EditorGUILayout.PropertyField(drawAmount, new GUIContent("Draw Amount"));
             if ((flags & CardEffectType.DiscardCard) != 0) EditorGUILayout.PropertyField(discardAmount, new GUIContent("Discard Amount"));
             if ((flags & CardEffectType.Sturdy) != 0) EditorGUILayout.PropertyField(sturdy, new GUIContent("Sturdy"));
+            if ((flags & CardEffectType.AttackBuff) != 0) EditorGUILayout.PropertyField(attackBuffChange, new GUIContent("Attack Buff Change"));
             if ((flags & CardEffectType.Combo) != 0) EditorGUILayout.PropertyField(combo, new GUIContent("Combo"));
 
             EditorGUILayout.Space(8f);
@@ -153,6 +164,33 @@ public class CardDataEditor : Editor
             "Aoe            = 范围内任意格释放，覆盖整片范围\n" +
             "AQuarterCircle = 按悬停格选择上下左右主方向；对角格可同时属于两个方向，但悬停对角格时默认按垂直方向判定\n" +
             "HalfRange      = 按悬停格选择方向半平面；包含玩家所在轴向基线及该方向一侧的全部范围"));
+
+        EditorGUILayout.Space(8f);
+
+        // Header("范围显示样式") 位于 gridStyle 字段上，会在这里自动显示。
+        EditorGUILayout.PropertyField(gridStyle, new GUIContent("Grid Style",
+            "拖拽此卡牌时使用的 Grid 高亮样式资产（GridStyleData）。\n留空则不显示范围高亮。"));
+
+        if (gridStyle.objectReferenceValue == null)
+        {
+            EditorGUILayout.HelpBox("未指定 Grid Style，拖拽此卡牌时将不显示 Grid 范围高亮。", MessageType.Warning);
+        }
+
+        if (isCounterCard.boolValue)
+        {
+            EditorGUILayout.PropertyField(
+                counterGridStyle,
+                new GUIContent(
+                    "Counter Grid Style",
+                    "反击阶段拖拽此反击卡时使用的独立 Grid 高亮样式。\n留空则回退到普通 Grid Style。"));
+
+            if (counterGridStyle.objectReferenceValue == null)
+            {
+                EditorGUILayout.HelpBox(
+                    "未指定 Counter Grid Style，反击阶段将回退到普通 Grid Style。",
+                    MessageType.Info);
+            }
+        }
 
         EditorGUILayout.Space(8f);
 
@@ -187,30 +225,17 @@ public class CardDataEditor : Editor
 
         EditorGUILayout.Space(8f);
 
-        // ── 5. Grid 渲染样式 ───────────────────────────────────────
-        EditorGUILayout.PropertyField(gridStyle, new GUIContent("Grid Style",
-            "拖拽此卡牌时使用的 Grid 高亮样式资产（GridStyleData）。\n留空则不显示范围高亮。"));
-
-        if (gridStyle.objectReferenceValue == null)
-        {
-            EditorGUILayout.HelpBox("未指定 Grid Style，拖拽此卡牌时将不显示 Grid 范围高亮。", MessageType.Warning);
-        }
-
-        if (isCounterCard.boolValue)
-        {
-            EditorGUILayout.PropertyField(
-                counterGridStyle,
-                new GUIContent(
-                    "Counter Grid Style",
-                    "反击阶段拖拽此反击卡时使用的独立 Grid 高亮样式。\n留空则回退到普通 Grid Style。"));
-
-            if (counterGridStyle.objectReferenceValue == null)
-            {
-                EditorGUILayout.HelpBox(
-                    "未指定 Counter Grid Style，反击阶段将回退到普通 Grid Style。",
-                    MessageType.Info);
-            }
-        }
+        EditorGUILayout.LabelField("命中帧序列", EditorStyles.boldLabel);
+        EditorGUILayout.HelpBox(
+            "每个步骤等待 Delay 后，按 Effect Type 结算一次卡牌已经配置的对应数值。列表为空时，等待 Animation Duration 后统一结算。",
+            MessageType.Info);
+        DrawResolutionSteps((CardData)target);
+        EditorGUILayout.PropertyField(
+            animationDuration,
+            new GUIContent("Animation Duration"));
+        EditorGUILayout.PropertyField(
+            actionTailDelay,
+            new GUIContent("Action Tail Delay"));
 
         EditorGUILayout.Space(8f);
 
@@ -219,6 +244,118 @@ public class CardDataEditor : Editor
         description.stringValue = EditorGUILayout.TextArea(description.stringValue, GUILayout.Height(60));
 
         serializedObject.ApplyModifiedProperties();
+    }
+
+    private void DrawResolutionSteps(CardData card)
+    {
+        EditorGUILayout.BeginHorizontal();
+        resolutionSteps.isExpanded = EditorGUILayout.Foldout(
+            resolutionSteps.isExpanded,
+            $"Resolution Steps ({resolutionSteps.arraySize})",
+            true);
+        if (GUILayout.Button("+", GUILayout.Width(24)))
+        {
+            resolutionSteps.InsertArrayElementAtIndex(resolutionSteps.arraySize);
+            resolutionSteps.isExpanded = true;
+        }
+        EditorGUILayout.EndHorizontal();
+
+        if (!resolutionSteps.isExpanded)
+        {
+            return;
+        }
+
+        List<CardEffectType> availableEffects = GetAvailableEffects(card);
+        if (availableEffects.Count == 0)
+        {
+            EditorGUILayout.HelpBox(
+                "请先在 Effect Flags 中勾选至少一个可结算的数值效果。",
+                MessageType.Warning);
+            return;
+        }
+
+        for (int i = 0; i < resolutionSteps.arraySize; i++)
+        {
+            SerializedProperty step =
+                resolutionSteps.GetArrayElementAtIndex(i);
+            SerializedProperty delay = step.FindPropertyRelative("delay");
+            SerializedProperty effectType =
+                step.FindPropertyRelative("effectType");
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField(
+                $"命中帧 {i + 1}",
+                EditorStyles.boldLabel);
+            if (GUILayout.Button("移除", GUILayout.Width(48)))
+            {
+                resolutionSteps.DeleteArrayElementAtIndex(i);
+                EditorGUILayout.EndHorizontal();
+                EditorGUILayout.EndVertical();
+                i--;
+                continue;
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.PropertyField(delay, new GUIContent("Delay"));
+
+            int selectedIndex = 0;
+            for (int optionIndex = 0; optionIndex < availableEffects.Count; optionIndex++)
+            {
+                if (effectType.intValue == (int)availableEffects[optionIndex])
+                {
+                    selectedIndex = optionIndex;
+                    break;
+                }
+            }
+
+            string[] optionLabels = availableEffects.ConvertAll(
+                effect => effect.ToString()).ToArray();
+            int nextIndex = EditorGUILayout.Popup(
+                "Effect Type",
+                selectedIndex,
+                optionLabels);
+            effectType.intValue = (int)availableEffects[nextIndex];
+
+            using (new EditorGUI.DisabledScope(true))
+            {
+                EditorGUILayout.IntField(
+                    "Effect Value",
+                    card.GetEffectValue(availableEffects[nextIndex]));
+            }
+
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private static List<CardEffectType> GetAvailableEffects(CardData card)
+    {
+        CardEffectType enabled = card != null
+            ? card.effectFlags
+            : CardEffectType.None;
+        CardEffectType[] orderedEffects =
+        {
+            CardEffectType.Attack,
+            CardEffectType.Defense,
+            CardEffectType.Health,
+            CardEffectType.Energy,
+            CardEffectType.ActionPoint,
+            CardEffectType.DrawCard,
+            CardEffectType.DiscardCard,
+            CardEffectType.Sturdy,
+            CardEffectType.AttackBuff
+        };
+
+        List<CardEffectType> result = new List<CardEffectType>();
+        foreach (CardEffectType effect in orderedEffects)
+        {
+            if (enabled.HasFlag(effect))
+            {
+                result.Add(effect);
+            }
+        }
+
+        return result;
     }
 
     private void DrawCostField()

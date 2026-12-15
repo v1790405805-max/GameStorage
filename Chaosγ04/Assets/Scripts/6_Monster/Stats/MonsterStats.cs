@@ -4,6 +4,16 @@ using UnityEngine.Serialization;
 
 public class MonsterStats : MonoBehaviour, IDamageable
 {
+    public struct DamageResult
+    {
+        public bool hasValue;
+        public int requestedDamage;
+        public int armorLost;
+        public int hpLost;
+        public int overkill;
+        public bool killed;
+    }
+
     [Header("生命数值")]
     [Tooltip("怪物的最大生命值。")]
     public int maxHp = 20;
@@ -35,6 +45,14 @@ public class MonsterStats : MonoBehaviour, IDamageable
         attackBuff = amount;
     }
 
+    public void RestoreAliveState()
+    {
+        if (currentHp > 0)
+        {
+            isDead = false;
+        }
+    }
+
     public int ResolveAttackDamage(int baseDamage)
     {
         return Mathf.Max(0, baseDamage + attackBuff);
@@ -45,6 +63,7 @@ public class MonsterStats : MonoBehaviour, IDamageable
     // 怪物死亡事件（供战斗结算器监听）
     public event Action<MonsterStats> Died;
     public static event Action OnAnyMonsterDied;
+    public static event Action<MonsterStats> OnAnyMonsterDiedWithStats;
     public static event Action<MonsterIdentityManager> PlayerAttackedMonster;
 
     private MonsterHateSystem hateSystem;
@@ -98,6 +117,14 @@ public class MonsterStats : MonoBehaviour, IDamageable
         ApplyDamage(damageAmount, attacker, playerAttributed: attacker == null);
     }
 
+    public DamageResult TakeDamageDetailed(
+        int damageAmount,
+        bool playerAttributed = true,
+        MonsterIdentityManager attacker = null)
+    {
+        return ApplyDamage(damageAmount, attacker, playerAttributed);
+    }
+
     /// <summary>
     /// 直接损失生命值，不经过护甲，也不计入玩家造成的伤害。
     /// 用于持续型生命代价、自伤等效果。
@@ -139,15 +166,32 @@ public class MonsterStats : MonoBehaviour, IDamageable
         currentHp = 0;
         GetComponentInChildren<MonsterInfoUI>()?.UpdateHpDisplay(currentHp, maxHp);
         Die(playerAttributed: true);
+        CardActionManager.Instance?.RecordDamage(this, new DamageResult
+        {
+            hasValue = true,
+            requestedDamage = 0,
+            hpLost = 0,
+            overkill = 0,
+            killed = true
+        });
     }
 
-    private void ApplyDamage(int damageAmount, MonsterIdentityManager attacker, bool playerAttributed)
+    private DamageResult ApplyDamage(
+        int damageAmount,
+        MonsterIdentityManager attacker,
+        bool playerAttributed)
     {
+        DamageResult result = new DamageResult
+        {
+            hasValue = true,
+            requestedDamage = Mathf.Max(0, damageAmount)
+        };
         int remainingDamage = damageAmount;
 
         // 1. 先扣护甲
         if (currentArmor > 0)
         {
+            int armorBefore = currentArmor;
             if (currentArmor >= remainingDamage)
             {
                 currentArmor -= remainingDamage;
@@ -158,12 +202,16 @@ public class MonsterStats : MonoBehaviour, IDamageable
                 remainingDamage -= currentArmor;
                 currentArmor = 0;
             }
+            result.armorLost = armorBefore - currentArmor;
         }
 
         // 2. 再扣血量
         if (remainingDamage > 0)
         {
+                int hpBefore = currentHp;
             currentHp = Mathf.Max(0, currentHp - remainingDamage);
+                result.hpLost = Mathf.Min(hpBefore, remainingDamage);
+                result.overkill = Mathf.Max(0, remainingDamage - hpBefore);
             Debug.Log($"[{gameObject.name}] 受到了 {remainingDamage} 点伤害，剩余HP: {currentHp}");
 
             // 【修改点】：只有生命值大于 0（还活着）才执行闪红，致死一击直接交给 Die() 处理
@@ -195,7 +243,11 @@ public class MonsterStats : MonoBehaviour, IDamageable
         if (currentHp <= 0)
         {
             Die(playerAttributed);
+            result.killed = true;
         }
+
+        CardActionManager.Instance?.RecordDamage(this, result);
+        return result;
     }
 
     private void RegisterHitHate(MonsterIdentityManager attacker)
@@ -237,6 +289,7 @@ public class MonsterStats : MonoBehaviour, IDamageable
 
         // 触发全局死亡事件
         OnAnyMonsterDied?.Invoke();
+        OnAnyMonsterDiedWithStats?.Invoke(this);
 
         // 没有死亡表现控制器时保留旧的立即隐藏行为。
         if (deathController == null || !deathController.IsHandlingDeath)

@@ -5,13 +5,13 @@ using UnityEngine;
 [Serializable]
 public class FixedTurnDrawPlan
 {
-    [Tooltip("本回合固定抽取的普通牌，按列表顺序进入抽牌堆。")]
-    public List<CardData> cards = new List<CardData>();
+    [Tooltip("CardDeckData 初始牌组中的卡牌 ID。重复填写同一 ID 表示本回合需要多张对应副本。")]
+    public List<string> cardIDs = new List<string>();
 }
 
 /// <summary>
-/// Applies per-round fixed draw plans, then rebuilds the random draw pile
-/// from the fixed cards after the configured rounds finish.
+/// Schedules specific cards for configured rounds without replacing the deck
+/// initialized by CardManager from CardDeckData.
 /// </summary>
 [DefaultExecutionOrder(10000)]
 public class PersetCardController : MonoBehaviour, ITurnStateListener
@@ -20,16 +20,35 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
     [SerializeField] private CardManager cardManager;
 
     [Header("固定回合配置")]
-    [Tooltip("列表长度就是固定抽牌回合数。每个元素配置对应回合固定抽取的普通牌。")]
+    [Tooltip("列表长度就是固定抽牌回合数。每回合最多配置 CardManager 当回合抽牌数；" +
+             "未配置的位置会从牌堆随机抽取；" +
+             "同一轮牌堆循环内，同一卡牌 ID 的总数不能超过初始牌组副本数；洗回弃牌堆后重新计算。")]
     [SerializeField] private List<FixedTurnDrawPlan> fixedTurnDraws = new List<FixedTurnDrawPlan>();
 
-    private int originalCardsDrawnEachTurn;
     private bool randomMode;
-    private bool fixedDeckApplied;
 
     public bool IsRandomMode => randomMode;
-    public bool IsFixedDeckApplied => fixedDeckApplied;
     public int FixedTurnCount => fixedTurnDraws == null ? 0 : fixedTurnDraws.Count;
+    public CardDeckData DeckData => cardManager != null ? cardManager.cardDeckData : null;
+
+    public int GetDrawPileCycleIndex(int turnIndex, int cardIndex)
+    {
+        if (cardManager == null || cardManager.cardsDrawnEachTurn <= 0)
+        {
+            return 0;
+        }
+
+        int deckSize = CountNormalDeckCards(DeckData);
+        if (deckSize <= 0)
+        {
+            return 0;
+        }
+
+        int drawIndex =
+            Mathf.Max(0, turnIndex) * cardManager.cardsDrawnEachTurn +
+            Mathf.Max(0, cardIndex);
+        return drawIndex / deckSize;
+    }
 
     private void Awake()
     {
@@ -44,12 +63,11 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
             return;
         }
 
-        originalCardsDrawnEachTurn = Mathf.Max(0, cardManager.cardsDrawnEachTurn);
         ValidateFixedTurnConfiguration();
+        randomMode = FixedTurnCount == 0;
 
-        if (FixedTurnCount == 0)
+        if (randomMode)
         {
-            randomMode = true;
             Debug.LogWarning("[PersetCardController] No fixed turns configured. The normal random draw flow will be used.");
         }
 
@@ -111,27 +129,44 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
         }
 
         FixedTurnDrawPlan plan = fixedTurnDraws[turnIndex];
-        List<CardData> turnCards = BuildTurnCards(plan);
-        if (turnCards.Count == 0)
+        int drawCount = Mathf.Max(0, cardManager.cardsDrawnEachTurn);
+        int requestedDrawCount = CountConfiguredCards(plan);
+        if (drawCount == 0)
         {
             Debug.LogError(
-                $"[PersetCardController] Fixed turn {turnIndex + 1} has no valid normal cards.");
+                "[PersetCardController] CardManager.cardsDrawnEachTurn is zero, so no fixed draw can be prepared.");
             return;
         }
 
-        if (fixedDeckApplied && cardManager.drawPile.Count > 0)
+        if (requestedDrawCount == 0)
         {
-            cardManager.discardPile.AddRange(cardManager.drawPile);
+            Debug.LogError(
+                $"[PersetCardController] Fixed turn {turnIndex + 1} has no configured card IDs.");
+            return;
         }
 
-        cardManager.drawPile.Clear();
-        cardManager.drawPile.AddRange(turnCards);
-        cardManager.cardsDrawnEachTurn = turnCards.Count;
-        fixedDeckApplied = true;
-        cardManager.NotifyPileStateChanged();
+        if (requestedDrawCount > drawCount)
+        {
+            Debug.LogError(
+                $"[PersetCardController] Fixed turn {turnIndex + 1} configures {requestedDrawCount} cards, " +
+                $"but CardManager only draws {drawCount} cards each turn. Extra entries will be ignored.");
+        }
+
+        List<CardData> turnCards = BuildTurnCards(turnIndex, plan, drawCount);
+        int scheduledCount = cardManager.PrepareScheduledDraw(turnCards);
+
+        if (scheduledCount != drawCount)
+        {
+            Debug.LogWarning(
+                $"[PersetCardController] Fixed turn {turnIndex + 1} scheduled " +
+                $"{scheduledCount}/{drawCount} cards in total.");
+        }
 
         Debug.Log(
-            $"[PersetCardController] Prepared fixed turn {turnIndex + 1} with {turnCards.Count} normal cards.");
+            $"[PersetCardController] Prepared fixed turn {turnIndex + 1}: " +
+            $"{requestedDrawCount} configured cards plus " +
+            $"{Mathf.Max(0, drawCount - requestedDrawCount)} random cards; " +
+            $"{scheduledCount}/{drawCount} cards were scheduled.");
     }
 
     private void EnterRandomMode()
@@ -141,90 +176,175 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
             return;
         }
 
-        int expectedCardCount = CountConfiguredNormalCards();
-        List<CardData> randomDeck = CollectFixedCardsFromPiles();
-
-        cardManager.drawPile.Clear();
-        cardManager.drawPile.AddRange(randomDeck);
-        Shuffle(cardManager.drawPile);
-        cardManager.cardsDrawnEachTurn = originalCardsDrawnEachTurn;
         randomMode = true;
-        cardManager.NotifyPileStateChanged();
-
-        if (randomDeck.Count != expectedCardCount)
-        {
-            Debug.LogError(
-                $"[PersetCardController] Expected {expectedCardCount} fixed cards for the random deck, " +
-                $"but only {randomDeck.Count} were recovered from the draw and discard piles.");
-        }
 
         int round = TurnManager.Instance != null
             ? TurnManager.Instance.currentRoundCount
             : 0;
         Debug.Log(
-            $"[PersetCardController] Random draw mode enabled at round {round} with {randomDeck.Count} cards.");
+            $"[PersetCardController] Random draw mode enabled at round {round}. " +
+            $"The existing draw pile remains intact with {cardManager.drawPile.Count} cards.");
     }
 
-    private List<CardData> BuildTurnCards(FixedTurnDrawPlan plan)
+    private List<CardData> BuildTurnCards(
+        int turnIndex,
+        FixedTurnDrawPlan plan,
+        int maxCards)
     {
         List<CardData> result = new List<CardData>();
-        if (plan == null || plan.cards == null)
+        if (plan == null || plan.cardIDs == null)
         {
             return result;
         }
 
-        foreach (CardData card in plan.cards)
+        CardDeckData deckData = DeckData;
+        if (deckData == null || deckData.InitialDeck == null)
         {
-            if (card == null || card.type == CardType.Special)
+            Debug.LogError(
+                "[PersetCardController] CardDeckData is not assigned, so fixed draws cannot be resolved.");
+            return result;
+        }
+
+        List<CardData> deckCards = GetNormalDeckCards(deckData);
+        for (int cardIndex = 0; cardIndex < plan.cardIDs.Count; cardIndex++)
+        {
+            if (result.Count >= maxCards)
+            {
+                break;
+            }
+
+            string cardID = plan.cardIDs[cardIndex];
+            if (string.IsNullOrWhiteSpace(cardID))
             {
                 continue;
             }
 
-            result.Add(card.Clone());
+            int deckCopyCount = CountDeckCopies(deckCards, cardID);
+            int cycleIndex = GetDrawPileCycleIndex(turnIndex, cardIndex);
+            int allocatedInCycle = CountAllocatedCopiesInCycle(
+                cardID,
+                cycleIndex,
+                turnIndex,
+                cardIndex);
+            int allocatedInTurn = CountAllocatedCopiesInTurn(
+                cardID,
+                turnIndex,
+                cardIndex);
+            if (allocatedInCycle >= deckCopyCount)
+            {
+                Debug.LogError(
+                    $"[PersetCardController] Card ID [{cardID}] has no unallocated copy left in " +
+                    $"draw-pile cycle {cycleIndex + 1} for fixed turn {turnIndex + 1}.");
+                continue;
+            }
+
+            if (allocatedInTurn >= deckCopyCount)
+            {
+                Debug.LogError(
+                    $"[PersetCardController] Fixed turn {turnIndex + 1} requests card ID [{cardID}] " +
+                    $"more times than the {deckCopyCount} physical copies in the deck.");
+                continue;
+            }
+
+            CardData deckCard = FindDeckCard(deckCards, cardID);
+            if (deckCard == null)
+            {
+                Debug.LogError(
+                    $"[PersetCardController] Card ID [{cardID}] does not exist in " +
+                    "CardDeckData.InitialDeck or the configured copy count exceeds the deck count.");
+                continue;
+            }
+
+            result.Add(deckCard);
         }
 
+        AppendRandomFillCards(turnIndex, deckCards, maxCards, result);
         return result;
     }
 
-    private List<CardData> CollectFixedCardsFromPiles()
+    private void AppendRandomFillCards(
+        int turnIndex,
+        List<CardData> deckCards,
+        int maxCards,
+        List<CardData> result)
     {
-        List<CardData> result = new List<CardData>();
-        if (fixedTurnDraws == null)
-        {
-            return result;
-        }
+        Dictionary<int, Dictionary<string, int>> chosenByCycle =
+            new Dictionary<int, Dictionary<string, int>>();
+        Dictionary<string, int> chosenInTurn = new Dictionary<string, int>();
 
-        foreach (FixedTurnDrawPlan plan in fixedTurnDraws)
+        for (int cardIndex = result.Count; cardIndex < maxCards; cardIndex++)
         {
-            if (plan == null || plan.cards == null)
+            int cycleIndex = GetDrawPileCycleIndex(turnIndex, cardIndex);
+            if (!chosenByCycle.TryGetValue(
+                    cycleIndex,
+                    out Dictionary<string, int> cycleChoices))
             {
-                continue;
+                cycleChoices = new Dictionary<string, int>();
+                chosenByCycle.Add(cycleIndex, cycleChoices);
             }
 
-            foreach (CardData plannedCard in plan.cards)
+            List<string> eligibleCardIDs = new List<string>();
+            HashSet<string> evaluatedCardIDs = new HashSet<string>();
+            foreach (CardData deckCard in deckCards)
             {
-                if (plannedCard == null || plannedCard.type == CardType.Special)
+                if (deckCard == null ||
+                    string.IsNullOrWhiteSpace(deckCard.cardID) ||
+                    !evaluatedCardIDs.Add(deckCard.cardID))
                 {
                     continue;
                 }
 
-                if (TryTakeMatchingCard(cardManager.discardPile, plannedCard, out CardData recoveredCard) ||
-                    TryTakeMatchingCard(cardManager.drawPile, plannedCard, out recoveredCard))
-                {
-                    result.Add(recoveredCard);
-                }
-                else
-                {
-                    Debug.LogError(
-                        $"[PersetCardController] Fixed card [{plannedCard.cardName}] was not found in the draw or discard pile.");
-                }
-            }
-        }
+                int deckCopyCount = CountDeckCopies(deckCards, deckCard.cardID);
+                int explicitCycleCount = CountAllocatedCopiesInCycle(
+                    deckCard.cardID,
+                    cycleIndex,
+                    -1,
+                    -1);
+                cycleChoices.TryGetValue(deckCard.cardID, out int randomCycleCount);
+                int explicitTurnCount = CountAllocatedCopiesInTurn(
+                    deckCard.cardID,
+                    turnIndex,
+                    -1);
+                chosenInTurn.TryGetValue(deckCard.cardID, out int randomTurnCount);
 
-        return result;
+                if (explicitCycleCount + randomCycleCount >= deckCopyCount ||
+                    explicitTurnCount + randomTurnCount >= deckCopyCount)
+                {
+                    continue;
+                }
+
+                eligibleCardIDs.Add(deckCard.cardID);
+            }
+
+            if (eligibleCardIDs.Count == 0)
+            {
+                Debug.LogWarning(
+                    $"[PersetCardController] No eligible random card remains for fixed turn " +
+                    $"{turnIndex + 1}, position {cardIndex + 1}.");
+                break;
+            }
+
+            string selectedCardID =
+                eligibleCardIDs[UnityEngine.Random.Range(0, eligibleCardIDs.Count)];
+            CardData selectedCard = FindDeckCard(deckCards, selectedCardID);
+            if (selectedCard == null)
+            {
+                break;
+            }
+
+            result.Add(selectedCard);
+            cycleChoices.TryGetValue(selectedCardID, out int selectedCycleCount);
+            cycleChoices[selectedCardID] = selectedCycleCount + 1;
+            chosenInTurn.TryGetValue(selectedCardID, out int selectedTurnCount);
+            chosenInTurn[selectedCardID] = selectedTurnCount + 1;
+        }
     }
 
-    private int CountConfiguredNormalCards()
+    private int CountAllocatedCopiesInCycle(
+        string cardID,
+        int cycleIndex,
+        int ignoredTurnIndex,
+        int ignoredCardIndex)
     {
         int count = 0;
         if (fixedTurnDraws == null)
@@ -232,19 +352,82 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
             return count;
         }
 
-        foreach (FixedTurnDrawPlan plan in fixedTurnDraws)
+        for (int turnIndex = 0; turnIndex < fixedTurnDraws.Count; turnIndex++)
         {
-            if (plan == null || plan.cards == null)
+            FixedTurnDrawPlan plan = fixedTurnDraws[turnIndex];
+            if (plan == null || plan.cardIDs == null)
             {
                 continue;
             }
 
-            foreach (CardData card in plan.cards)
+            for (int cardIndex = 0; cardIndex < plan.cardIDs.Count; cardIndex++)
             {
-                if (card != null && card.type != CardType.Special)
+                if (turnIndex == ignoredTurnIndex && cardIndex == ignoredCardIndex)
                 {
-                    count++;
+                    continue;
                 }
+
+                if (plan.cardIDs[cardIndex] != cardID ||
+                    GetDrawPileCycleIndex(turnIndex, cardIndex) != cycleIndex)
+                {
+                    continue;
+                }
+
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int CountAllocatedCopiesInTurn(
+        string cardID,
+        int turnIndex,
+        int ignoredCardIndex)
+    {
+        int count = 0;
+        if (fixedTurnDraws == null ||
+            turnIndex < 0 ||
+            turnIndex >= fixedTurnDraws.Count)
+        {
+            return count;
+        }
+
+        FixedTurnDrawPlan plan = fixedTurnDraws[turnIndex];
+        if (plan == null || plan.cardIDs == null)
+        {
+            return count;
+        }
+
+        for (int cardIndex = 0; cardIndex < plan.cardIDs.Count; cardIndex++)
+        {
+            if (cardIndex == ignoredCardIndex)
+            {
+                continue;
+            }
+
+            if (plan.cardIDs[cardIndex] == cardID)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int CountConfiguredCards(FixedTurnDrawPlan plan)
+    {
+        if (plan == null || plan.cardIDs == null)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (string cardID in plan.cardIDs)
+        {
+            if (!string.IsNullOrWhiteSpace(cardID))
+            {
+                count++;
             }
         }
 
@@ -258,94 +441,176 @@ public class PersetCardController : MonoBehaviour, ITurnStateListener
             return;
         }
 
+        CardDeckData deckData = DeckData;
+        if (deckData == null || deckData.InitialDeck == null)
+        {
+            Debug.LogError(
+                "[PersetCardController] CardDeckData is not assigned. Fixed turn draws require its InitialDeck.");
+            return;
+        }
+
+        List<CardData> deckCards = GetNormalDeckCards(deckData);
+
+        int drawCount = Mathf.Max(0, cardManager.cardsDrawnEachTurn);
+        if (drawCount == 0)
+        {
+            Debug.LogError(
+                "[PersetCardController] CardManager.cardsDrawnEachTurn must be greater than zero for fixed draws.");
+        }
+
+        Dictionary<int, Dictionary<string, int>> allocatedCardsByCycle =
+            new Dictionary<int, Dictionary<string, int>>();
         for (int turnIndex = 0; turnIndex < fixedTurnDraws.Count; turnIndex++)
         {
             FixedTurnDrawPlan plan = fixedTurnDraws[turnIndex];
-            if (plan == null || plan.cards == null || plan.cards.Count == 0)
+            if (plan == null || plan.cardIDs == null || plan.cardIDs.Count == 0)
             {
                 Debug.LogWarning(
                     $"[PersetCardController] Fixed turn {turnIndex + 1} has no card configuration.");
                 continue;
             }
 
-            foreach (CardData card in plan.cards)
+            int configuredCount = CountConfiguredCards(plan);
+            if (configuredCount > drawCount)
             {
-                if (card == null)
+                Debug.LogError(
+                    $"[PersetCardController] Fixed turn {turnIndex + 1} configures {configuredCount} cards, " +
+                    $"but CardManager.cardsDrawnEachTurn is only {drawCount}.");
+            }
+
+            Dictionary<string, int> allocatedCardsInTurn =
+                new Dictionary<string, int>();
+            for (int cardIndex = 0; cardIndex < plan.cardIDs.Count; cardIndex++)
+            {
+                string cardID = plan.cardIDs[cardIndex];
+                if (string.IsNullOrWhiteSpace(cardID))
                 {
                     Debug.LogWarning(
-                        $"[PersetCardController] Fixed turn {turnIndex + 1} contains a null card entry.");
+                        $"[PersetCardController] Fixed turn {turnIndex + 1} contains an empty card ID.");
                     continue;
                 }
 
-                if (card.type == CardType.Special)
+                int deckCopyCount = CountDeckCopies(deckCards, cardID);
+                if (deckCopyCount == 0)
                 {
-                    Debug.LogWarning(
-                        $"[PersetCardController] Fixed turn {turnIndex + 1} contains Special card [{card.cardName}]. " +
-                        "Special cards are handled by the existing special-card flow and will be skipped.");
+                    Debug.LogError(
+                        $"[PersetCardController] Fixed turn {turnIndex + 1} references card ID [{cardID}], " +
+                        "but that ID is missing from CardDeckData.InitialDeck.");
                     continue;
                 }
 
+                int cycleIndex = GetDrawPileCycleIndex(turnIndex, cardIndex);
+                if (!allocatedCardsByCycle.TryGetValue(
+                        cycleIndex,
+                        out Dictionary<string, int> cycleAllocations))
+                {
+                    cycleAllocations = new Dictionary<string, int>();
+                    allocatedCardsByCycle.Add(cycleIndex, cycleAllocations);
+                }
+
+                cycleAllocations.TryGetValue(cardID, out int allocatedCount);
+                cycleAllocations[cardID] = allocatedCount + 1;
+
+                allocatedCardsInTurn.TryGetValue(cardID, out int turnAllocatedCount);
+                allocatedCardsInTurn[cardID] = turnAllocatedCount + 1;
+
+                bool exceedsCycleCount = cycleAllocations[cardID] > deckCopyCount;
+                bool exceedsTurnCount = allocatedCardsInTurn[cardID] > deckCopyCount;
+                if (exceedsCycleCount)
+                {
+                    Debug.LogError(
+                        $"[PersetCardController] Draw-pile cycle {cycleIndex + 1} allocates card ID " +
+                        $"[{cardID}] {cycleAllocations[cardID]} times for fixed turn {turnIndex + 1}, " +
+                        $"but CardDeckData.InitialDeck only contains {deckCopyCount} copies.");
+                }
+
+                if (exceedsTurnCount)
+                {
+                    Debug.LogError(
+                        $"[PersetCardController] Fixed turn {turnIndex + 1} allocates card ID [{cardID}] " +
+                        $"{allocatedCardsInTurn[cardID]} times, but the deck only contains " +
+                        $"{deckCopyCount} physical copies.");
+                }
+
+                if (exceedsCycleCount || exceedsTurnCount)
+                {
+                    continue;
+                }
+
+                CardData card = FindDeckCard(deckCards, cardID);
                 if (card.type == CardType.Ability || AbilityCore.HasAbilityEffect(card))
                 {
                     Debug.LogWarning(
                         $"[PersetCardController] Fixed turn {turnIndex + 1} contains exhausted card [{card.cardName}]. " +
-                        "It cannot be recovered from the discard pile if it has been played.");
+                        "It cannot be recovered from the exhaust pile if it has already been played.");
                 }
             }
         }
     }
 
-    private static bool TryTakeMatchingCard(
-        List<CardData> pile,
-        CardData plannedCard,
-        out CardData matchingCard)
+    private static int CountDeckCopies(List<CardData> deckCards, string cardID)
     {
-        for (int i = 0; i < pile.Count; i++)
+        int count = 0;
+        foreach (CardData card in deckCards)
         {
-            if (!CardMatches(pile[i], plannedCard))
+            if (card != null && card.cardID == cardID)
             {
-                continue;
+                count++;
             }
-
-            matchingCard = pile[i];
-            pile.RemoveAt(i);
-            return true;
         }
 
-        matchingCard = null;
-        return false;
+        return count;
     }
 
-    private static bool CardMatches(CardData runtimeCard, CardData plannedCard)
+    private static List<CardData> GetNormalDeckCards(CardDeckData deckData)
     {
-        if (runtimeCard == null)
+        List<CardData> deckCards = new List<CardData>();
+        if (deckData == null || deckData.InitialDeck == null)
         {
-            return false;
+            return deckCards;
         }
 
-        if (runtimeCard == plannedCard)
+        foreach (CardData card in deckData.InitialDeck)
         {
-            return true;
+            if (card != null && card.type != CardType.Special)
+            {
+                deckCards.Add(card);
+            }
         }
 
-        if (!string.IsNullOrEmpty(runtimeCard.cardID) || !string.IsNullOrEmpty(plannedCard.cardID))
-        {
-            return runtimeCard.cardID == plannedCard.cardID;
-        }
-
-        return !string.IsNullOrEmpty(runtimeCard.cardName) &&
-               runtimeCard.cardName == plannedCard.cardName;
+        return deckCards;
     }
 
-    private static void Shuffle(List<CardData> cards)
+    private static int CountNormalDeckCards(CardDeckData deckData)
     {
-        for (int i = 0; i < cards.Count; i++)
+        int count = 0;
+        if (deckData == null || deckData.InitialDeck == null)
         {
-            CardData temp = cards[i];
-            int randomIndex = UnityEngine.Random.Range(i, cards.Count);
-            cards[i] = cards[randomIndex];
-            cards[randomIndex] = temp;
+            return count;
         }
+
+        foreach (CardData card in deckData.InitialDeck)
+        {
+            if (card != null && card.type != CardType.Special)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static CardData FindDeckCard(List<CardData> deckCards, string cardID)
+    {
+        foreach (CardData card in deckCards)
+        {
+            if (card != null && card.cardID == cardID)
+            {
+                return card;
+            }
+        }
+
+        return null;
     }
 
 #if UNITY_EDITOR

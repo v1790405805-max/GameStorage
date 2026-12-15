@@ -139,10 +139,12 @@ public class MonsterMoveAction : MonsterActionBase
             Context != null ? Context.CombatPlan : null;
         if (combatPlan != null && combatPlan.MoveDestination != null)
         {
+            MonsterTarget facingTarget =
+                combatPlan.ResolveFacingTarget();
             ExecutePlannedMove(
                 monsterCell,
                 combatPlan.MoveDestination,
-                combatPlan.Target != null ? combatPlan.Target.Cell : null);
+                facingTarget?.Cell);
             return;
         }
 

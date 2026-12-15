@@ -417,6 +417,14 @@ public class CellManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 快照恢复时显式登记怪物占用，避免重新启用 Collider 后触发器不补发 Enter。
+    /// </summary>
+    public bool AddMonsterInside(MonsterIdentityManager monster)
+    {
+        return monster != null && monstersInside.Add(monster);
+    }
+
+    /// <summary>
     /// 清理已销毁或已被禁用的怪物引用。
     /// 死亡怪物会执行 SetActive(false)，但禁用的 Collider 不保证触发 OnTriggerExit。
     /// </summary>

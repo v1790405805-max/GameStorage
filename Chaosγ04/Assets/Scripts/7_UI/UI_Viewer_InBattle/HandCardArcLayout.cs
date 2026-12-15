@@ -13,6 +13,7 @@ public class HandCardArcLayout : MonoBehaviour
     {
         public CardData CardData;
         public Action OnArrived;
+        public Action OnCompleted;
     }
 
     public static HandCardArcLayout Instance { get; private set; }
@@ -258,9 +259,18 @@ public class HandCardArcLayout : MonoBehaviour
     /// </summary>
     public void PlayCardDiscardAnimation(CardUI card)
     {
+        StartCoroutine(PlayCardDiscardAnimationRoutine(
+            card,
+            playedCardGatherDuration + playedCardCenterHoldDuration));
+    }
+
+    public IEnumerator PlayCardDiscardAnimationRoutine(
+        CardUI card,
+        float cardUseDuration)
+    {
         if (card == null)
         {
-            return;
+            yield break;
         }
 
         if (cardManager == null)
@@ -269,13 +279,21 @@ public class HandCardArcLayout : MonoBehaviour
         }
 
         ResolvePileTargets();
-        StartCoroutine(PlayCardDiscardRoutine(card));
+        yield return PlayCardDiscardRoutine(card, cardUseDuration);
     }
 
     /// <summary>
     /// 回合中抽牌：从 DrawPile 原位生成，直线进入手牌区域最右侧。
     /// </summary>
     public bool PlayDrawCardFromPile(CardData cardData, Action onArrived = null)
+    {
+        return PlayDrawCardFromPile(cardData, onArrived, null);
+    }
+
+    public bool PlayDrawCardFromPile(
+        CardData cardData,
+        Action onArrived,
+        Action onCompleted)
     {
         if (cardData == null)
         {
@@ -298,7 +316,8 @@ public class HandCardArcLayout : MonoBehaviour
         runtimeDrawQueue.Enqueue(new RuntimeDrawRequest
         {
             CardData = cardData,
-            OnArrived = onArrived
+            OnArrived = onArrived,
+            OnCompleted = onCompleted
         });
         if (runtimeDrawCoroutine == null)
         {
@@ -394,6 +413,7 @@ public class HandCardArcLayout : MonoBehaviour
         {
             Destroy(animationLayer.gameObject);
         }
+        request.OnCompleted?.Invoke();
     }
 
     private Vector3 GetHandRightEntryLocalPosition(RectTransform coordinateSpace)
@@ -414,7 +434,9 @@ public class HandCardArcLayout : MonoBehaviour
         return coordinateSpace.InverseTransformPoint(worldPosition);
     }
 
-    private IEnumerator PlayCardDiscardRoutine(CardUI card)
+    private IEnumerator PlayCardDiscardRoutine(
+        CardUI card,
+        float cardUseDuration)
     {
         RectTransform animationLayer = CreateCardAnimationLayer("PlayedCardFlightLayer");
         card.transform.DOKill();
@@ -432,24 +454,42 @@ public class HandCardArcLayout : MonoBehaviour
         float pileScale = GetPileCardScale();
         float normalScale = cardManager != null ? cardManager.cardSpawnScale : 1f;
         card.transform.localScale = Vector3.one * normalScale;
+        float totalDuration = Mathf.Max(0f, cardUseDuration);
+        float gatherDuration = Mathf.Min(
+            playedCardGatherDuration,
+            totalDuration);
+        float holdDuration = Mathf.Max(0f, totalDuration - gatherDuration);
 
         Sequence gatherSequence = DOTween.Sequence();
         gatherSequence.Append(
-            card.transform.DOLocalMove(centerPosition, playedCardGatherDuration)
+            card.transform.DOLocalMove(centerPosition, gatherDuration)
                 .SetEase(arrangeEase));
         gatherSequence.Join(
-            card.transform.DOLocalRotate(Vector3.zero, playedCardGatherDuration)
+            card.transform.DOLocalRotate(Vector3.zero, gatherDuration)
                 .SetEase(arrangeEase));
         gatherSequence.Join(
-            card.transform.DOScale(Vector3.one * normalScale * 1.5f, playedCardGatherDuration)
+            card.transform.DOScale(Vector3.one * normalScale * 1.5f, gatherDuration)
                 .SetEase(Ease.OutCubic));
         yield return gatherSequence.WaitForCompletion();
 
-        if (playedCardCenterHoldDuration > 0f)
+        if (holdDuration > 0f)
         {
-            yield return new WaitForSeconds(playedCardCenterHoldDuration);
+            yield return new WaitForSeconds(holdDuration);
         }
 
+        // 卡牌使用动画到此完成。飞入弃牌堆属于独立后续表现。
+        StartCoroutine(PlayCardDiscardToPileRoutine(
+            card,
+            animationLayer,
+            centerPosition));
+    }
+
+    private IEnumerator PlayCardDiscardToPileRoutine(
+        CardUI card,
+        RectTransform animationLayer,
+        Vector3 centerPosition)
+    {
+        float pileScale = GetPileCardScale();
         RectTransform coordinateSpace = animationLayer != null
             ? animationLayer
             : transform as RectTransform;
@@ -634,7 +674,7 @@ public class HandCardArcLayout : MonoBehaviour
         List<CardUI> oldCards = GetHandCardViews();
         if (oldCards.Count == 0)
         {
-            cardManager.hand.Clear();
+            cardManager.ClearHandReferences();
             cardManager.NotifyPileStateChanged();
             yield break;
         }
@@ -720,7 +760,7 @@ public class HandCardArcLayout : MonoBehaviour
         }
 
         yield return WaitForTweens(discardTweens);
-        cardManager.hand.Clear();
+        cardManager.ClearHandReferences();
         cardManager.NotifyPileStateChanged();
     }
 
@@ -736,7 +776,7 @@ public class HandCardArcLayout : MonoBehaviour
             if (specialCard == null) continue;
 
             CardData cardForHand = specialCard.Clone();
-            cardManager.hand.Add(cardForHand);
+            cardManager.AddCardReferenceToHand(cardForHand);
             CardUI cardUI = CreateDrawCardView(
                 cardForHand,
                 drawPosition,
@@ -755,7 +795,7 @@ public class HandCardArcLayout : MonoBehaviour
                 break;
             }
 
-            cardManager.hand.Add(drawnCard);
+            cardManager.AddCardReferenceToHand(drawnCard);
             CardUI cardUI = CreateDrawCardView(
                 drawnCard,
                 drawPosition,
@@ -935,11 +975,7 @@ public class HandCardArcLayout : MonoBehaviour
         CardData cardData = card.CurrentCardData;
         if (cardData != null)
         {
-            cardManager.hand.Remove(cardData);
-            if (cardData.type != CardType.Special)
-            {
-                cardManager.discardPile.Add(cardData);
-            }
+            cardManager.DiscardCardFromHand(cardData);
         }
 
         Destroy(card.gameObject);

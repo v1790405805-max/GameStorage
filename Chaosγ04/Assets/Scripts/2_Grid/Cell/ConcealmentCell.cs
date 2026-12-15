@@ -13,7 +13,7 @@ public class ConcealmentCell : MonoBehaviour
 {
     /// <summary>
     /// 全局隐蔽状态：玩家当前是否处于任一可隐蔽点内。
-    /// 怪物 AI（MonsterMoveAction / MonsterAttackAction）每回合查询此值决定是否丢失视野。
+    /// 怪物 AI（MonsterMoveAction / MonsterCombatAction）每回合查询此值决定是否丢失视野。
     /// </summary>
     public static bool IsPlayerHidden
     {

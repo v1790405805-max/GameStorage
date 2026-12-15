@@ -1,19 +1,75 @@
 using System.Collections.Generic;
 
+public sealed class MonsterActionPlan
+{
+    public MonsterCombatActionBase Action { get; set; }
+    public MonsterTarget Target { get; set; }
+    public bool WillExecute { get; set; }
+    public int Distance { get; set; }
+    public int Score { get; set; }
+}
+
 public sealed class MonsterCombatPlan
 {
-    public MonsterAttackActionBase PlannedAttack { get; set; }
-    public MonsterAttackActionBase SelectedAttack { get; set; }
-    public MonsterTarget Target { get; set; }
-    public CellManager MoveDestination { get; set; }
-    public int PlannedAttackDistance { get; set; }
-    public bool CanAttackAfterMove { get; set; }
+    public List<MonsterActionPlan> ActionPlans { get; } =
+        new List<MonsterActionPlan>();
 
-    public bool HasSelectedAttack =>
-        CanAttackAfterMove &&
-        SelectedAttack != null &&
-        Target != null &&
-        Target.Cell != null;
+    public CellManager MoveDestination { get; set; }
+
+    public bool HasExecutableActions
+    {
+        get
+        {
+            for (int i = 0; i < ActionPlans.Count; i++)
+            {
+                MonsterActionPlan plan = ActionPlans[i];
+                if (plan != null &&
+                    plan.WillExecute &&
+                    plan.Action != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    public MonsterActionPlan GetActionPlan(MonsterCombatActionBase action)
+    {
+        if (action == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < ActionPlans.Count; i++)
+        {
+            MonsterActionPlan plan = ActionPlans[i];
+            if (plan != null && plan.Action == action)
+            {
+                return plan;
+            }
+        }
+
+        return null;
+    }
+
+    public MonsterTarget ResolveFacingTarget()
+    {
+        for (int i = 0; i < ActionPlans.Count; i++)
+        {
+            MonsterActionPlan plan = ActionPlans[i];
+            if (plan != null &&
+                plan.WillExecute &&
+                plan.Target != null &&
+                !plan.Target.IsSelf)
+            {
+                return plan.Target;
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>
@@ -24,9 +80,10 @@ public sealed class MonsterActionContext
     public MonsterIdentityManager Self { get; }
     public GridManager GridManager { get; }
     public MonsterMoveAction MoveAction { get; }
-    public IReadOnlyList<MonsterAttackActionBase> AttackActions { get; }
+    public IReadOnlyList<MonsterCombatActionBase> CombatActions { get; }
+    public IReadOnlyList<MonsterCombatActionBase> ActiveActions { get; set; }
     public MonsterCombatPlan CombatPlan { get; set; }
-    public MonsterAttackActionBase ActiveAttack { get; set; }
+    public MonsterCombatActionBase ActiveAction { get; set; }
     public MonsterWarnAction WarnAction { get; }
     public bool IsPatrolling { get; set; }
     public CellManager PatrolDestination { get; set; }
@@ -35,13 +92,13 @@ public sealed class MonsterActionContext
         MonsterIdentityManager self,
         GridManager gridManager,
         MonsterMoveAction moveAction,
-        IReadOnlyList<MonsterAttackActionBase> attackActions,
+        IReadOnlyList<MonsterCombatActionBase> combatActions,
         MonsterWarnAction warnAction)
     {
         Self = self;
         GridManager = gridManager;
         MoveAction = moveAction;
-        AttackActions = attackActions;
+        CombatActions = combatActions;
         WarnAction = warnAction;
     }
 }

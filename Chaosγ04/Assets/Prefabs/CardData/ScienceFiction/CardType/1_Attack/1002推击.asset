@@ -28,6 +28,7 @@ MonoBehaviour:
   drawAmount: 0
   discardAmount: 0
   sturdy: 0
+  attackBuffChange: 0
   combo: 0
   rangeType: 1
   rangeDistance: 1
@@ -46,7 +47,13 @@ MonoBehaviour:
   vfxEffects:
   - effectScript: {fileID: 11500000, guid: 63653cd68eb54eb2b6350d6050332bdb, type: 3}
     effectTypeName: StabVFX, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+  resolutionSteps:
+  - delay: 0.25
+    effectType: 2
+  animationDuration: 0.9
+  actionTailDelay: 0.05
   hitVFXPrefab: {fileID: 3782734080634790471, guid: 8d76d5284bb79154db7d08b61a80a4c3, type: 3}
   hitVFXOffset: {x: 0, y: 0.5, z: 0}
   gridStyle: {fileID: 11400000, guid: 88afb53f10edd8244949d4b08ce8e10e, type: 2}
+  counterGridStyle: {fileID: 0}
   description: "\u5BF91\u683C\u8303\u56F4\u5185\u7684\u654C\u4EBA\u653B\u51FB\uFF0C\u9020\u62109\u70B9\u4F24\u5BB3\uFF0C\u5E76\u628A\u654C\u4EBA\u63A8\u540E1\u683C\uFF0C\u82E5\u628A\u654C\u4EBA\u63A8\u81F3\u5899\u4F53\uFF0C\u5219\u56DE\u590D1\u70B9\u8D39\u7528"

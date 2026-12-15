@@ -6,13 +6,13 @@ public enum MonsterActionCategory
     Other,
     Planning,
     Movement,
-    Attack
+    Combat
 }
 
 public enum MonsterActionExclusionGroup
 {
     None,
-    Attack
+    Combat
 }
 
 public enum MonsterActionStage
@@ -20,7 +20,7 @@ public enum MonsterActionStage
     Idle,
     PlanningCombat,
     Moving,
-    Attacking,
+    Combat,
     OtherAction,
     Finished
 }

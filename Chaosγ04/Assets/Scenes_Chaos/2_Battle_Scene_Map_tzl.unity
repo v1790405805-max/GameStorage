@@ -32013,13 +32013,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 354767587}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d2e6f94b871c4dc6b0e59ab3ba82537c, type: 3}
+  m_Script: {fileID: 11500000, guid: 7f0d5de1d6ec4c2d9d917e51f520cb37, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RobotEliteAttackCycleAction
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  normalAttack: {fileID: 354767591}
-  sweepAttack: {fileID: 354767599}
-  attackBuffAmount: 2
+  attackSteps:
+  - attack: {fileID: 354767591}
+  - attack: {fileID: 354767599}
+  loop: 1
+  advancePolicy: 0
 --- !u!114 &354767599
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -95461,13 +95463,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1076076082}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d2e6f94b871c4dc6b0e59ab3ba82537c, type: 3}
+  m_Script: {fileID: 11500000, guid: 7f0d5de1d6ec4c2d9d917e51f520cb37, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RobotEliteAttackCycleAction
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  normalAttack: {fileID: 1076076086}
-  sweepAttack: {fileID: 1076076094}
-  attackBuffAmount: 2
+  attackSteps:
+  - attack: {fileID: 1076076086}
+  - attack: {fileID: 1076076094}
+  loop: 1
+  advancePolicy: 0
 --- !u!114 &1076076094
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108187,6 +108191,7 @@ MonoBehaviour:
   attackRange: 2
   targetSelectMode: 3
   blocksMovementBeforeAttack: 1
+  executeWithoutValidTarget: 1
   gridManager: {fileID: 1996419300}
   visualManager: {fileID: 1996419303}
   attackGridStyle: {fileID: 11400000, guid: 0b45acbeab0cb6a4db5f7f7f1a570c25, type: 2}
@@ -108225,13 +108230,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1241432922}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d2e6f94b871c4dc6b0e59ab3ba82537c, type: 3}
+  m_Script: {fileID: 11500000, guid: 7f0d5de1d6ec4c2d9d917e51f520cb37, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RobotEliteAttackCycleAction
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackCycleAction
   postActionDelay: 0.5
-  normalAttack: {fileID: 1241432927}
-  sweepAttack: {fileID: 1241432933}
-  attackBuffAmount: 2
+  attackSteps:
+  - attack: {fileID: 1241432927}
+  - attack: {fileID: 1241432933}
+  loop: 1
+  advancePolicy: 0
 --- !u!21 &1244377910
 Material:
   serializedVersion: 8
@@ -201968,18 +201975,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PersetCardController
   cardManager: {fileID: 4698892105571456325}
   fixedTurnDraws:
-  - cards:
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: f2557348f44d1894ab7e1efc26f4908c, type: 2}
-  - cards:
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: bc5cc8795a4b2f74cbbaab3b5e80b501, type: 2}
-    - {fileID: 11400000, guid: f6bb9f5867fe6c248980fa4bba99bfa8, type: 2}
-    - {fileID: 11400000, guid: 616860161b2f6ee408306dd8cd85e182, type: 2}
-    - {fileID: 11400000, guid: df1681a2f73e3a24dbb46466b7bd5000, type: 2}
+  - cardIDs:
+    - 1001
+    - 1001
+    - 2001
+    - 2001
+    - 5402
+  - cardIDs:
+    - 1001
+    - 1001
+    - 2001
+    - 1002
+    - 5101
 --- !u!224 &4702195286526211497
 RectTransform:
   m_ObjectHideFlags: 0
