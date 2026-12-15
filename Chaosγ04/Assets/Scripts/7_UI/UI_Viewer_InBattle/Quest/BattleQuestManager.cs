@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using DG.Tweening;
 
 public enum QuestConditionType
 {
@@ -45,6 +46,16 @@ public class BattleQuestManager : MonoBehaviour
     public Transform questContainer;      // 左上角任务栏父容器（挂 VerticalLayoutGroup）
     public GameObject questItemPrefab;    // 挂载了 QuestItemUI 的预制体
 
+    [Header("滑入滑出动效配置")]
+    [Tooltip("拖入包含背景和任务目标的整个面板（即 Hierarchy 中的【左上信息栏】）")]
+    public RectTransform questPanelRoot;
+    [Tooltip("从第几个阶段开始才显示任务栏（从 0 开始计：0=第一阶段就显示，1=第二阶段才滑出）")]
+    public int firstVisibleStageIndex = 1;
+    [Tooltip("隐藏时向左缩进的距离（像素）")]
+    public float hiddenOffsetX = -380f;
+    [Tooltip("滑出和收回的动画时长（秒）")]
+    public float slideDuration = 0.4f;
+
     [Header("关卡任务阶段配置（普通关配1个阶段，教学关配多个阶段）")]
     public List<QuestStageData> stages = new List<QuestStageData>();
 
@@ -52,10 +63,21 @@ public class BattleQuestManager : MonoBehaviour
     private bool isTransitioningStage = false;
     private bool tutorialCounterCardPlayed = false;
 
+    private Vector2 panelShownPos;
+    private Vector2 panelHiddenPos;
+    private bool isPanelShown = false;
+
     private void Awake()
     {
         Instance = this;
+
+        if (questPanelRoot != null)
+        {
+            panelShownPos = questPanelRoot.anchoredPosition;
+            panelHiddenPos = new Vector2(panelShownPos.x + hiddenOffsetX, panelShownPos.y);
+        }
     }
+
     private void OnGuideBehaviorStarted(GuideBehavior behavior)
     {
         if (behavior != null && behavior.BehaviorName == "第二回合提示")
@@ -63,6 +85,7 @@ public class BattleQuestManager : MonoBehaviour
             CheckCondition(QuestConditionType.TutorialPhase1Done);
         }
     }
+
     private void OnEnable()
     {
         if (GuideManager.Instance != null)
@@ -81,8 +104,56 @@ public class BattleQuestManager : MonoBehaviour
     {
         if (stages.Count > 0)
         {
+            bool shouldShowInitially = firstVisibleStageIndex <= 0;
+            SetPanelImmediateState(shouldShowInitially);
             LoadStage(0, playFlash: false);
         }
+    }
+
+    private void SetPanelImmediateState(bool visible)
+    {
+        isPanelShown = visible;
+        if (questPanelRoot == null) return;
+
+        questPanelRoot.DOKill();
+        questPanelRoot.gameObject.SetActive(true); // 始终保持激活，防止禁用挂载在子物体上的脚本
+        questPanelRoot.anchoredPosition = visible ? panelShownPos : panelHiddenPos;
+    }
+
+    private void SlidePanelIn(Action onComplete = null)
+    {
+        if (questPanelRoot == null)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        isPanelShown = true;
+        questPanelRoot.DOKill();
+        questPanelRoot.gameObject.SetActive(true);
+        questPanelRoot.anchoredPosition = panelHiddenPos;
+        questPanelRoot.DOAnchorPos(panelShownPos, slideDuration)
+            .SetEase(Ease.OutCubic)
+            .OnComplete(() => onComplete?.Invoke());
+    }
+
+    private void SlidePanelOut(Action onComplete = null)
+    {
+        if (questPanelRoot == null || !isPanelShown)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        isPanelShown = false;
+        questPanelRoot.DOKill();
+        questPanelRoot.DOAnchorPos(panelHiddenPos, slideDuration * 0.85f)
+            .SetEase(Ease.InCubic)
+            .OnComplete(() =>
+            {
+                // 删掉这里的 SetActive(false)，只移出屏幕外即可
+                onComplete?.Invoke();
+            });
     }
 
     private void LoadStage(int index, bool playFlash)
@@ -133,9 +204,6 @@ public class BattleQuestManager : MonoBehaviour
         CheckCondition(QuestConditionType.KillMonstersByTag);
     }
 
-    /// <summary>
-    /// 方式 A：如果移动脚本能直接拿到踩中的地格 GameObject，调用这个
-    /// </summary>
     public void NotifyPlayerMovedToTile(GameObject landedTile)
     {
         if (currentStageIndex >= stages.Count || isTransitioningStage || landedTile == null) return;
@@ -152,9 +220,6 @@ public class BattleQuestManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 方式 B：如果移动脚本只方便传玩家当前的世界坐标 (transform.position)，调用这个
-    /// </summary>
     public void NotifyPlayerMovedToWorldPos(Vector3 playerWorldPos)
     {
         if (currentStageIndex >= stages.Count || isTransitioningStage) return;
@@ -164,7 +229,6 @@ public class BattleQuestManager : MonoBehaviour
             if (!q.isCompleted && q.conditionType == QuestConditionType.ReachGridPosition && q.targetGridCell != null)
             {
                 Vector3 targetPos = q.targetGridCell.transform.position;
-                // 只比对水平面 XZ 距离，防止角色和地格高度差导致误判
                 float distXZ = Vector2.Distance(
                     new Vector2(playerWorldPos.x, playerWorldPos.z),
                     new Vector2(targetPos.x, targetPos.z)
@@ -262,20 +326,31 @@ public class BattleQuestManager : MonoBehaviour
         if (allDone && hasNextStage)
         {
             isTransitioningStage = true;
+            int nextIndex = currentStageIndex + 1;
+            bool nextStageShouldShow = nextIndex >= firstVisibleStageIndex;
+
+            // 如果当前面板还处于隐藏状态（比如刚结束隐藏的第一阶段，正要进入第二阶段）
+            if (!isPanelShown)
+            {
+                LoadStage(nextIndex, playFlash: false);
+                if (nextStageShouldShow)
+                {
+                    SlidePanelIn();
+                }
+                return;
+            }
+
+            // 面板当前可见：先播放任务打勾+粒子动画 -> 整个面板向左收回 -> 刷新下一阶段任务 -> 面板从左侧滑出
             quest.uiInstance.PlayCompleteAnimation(() =>
             {
-                int remaining = stages[currentStageIndex].quests.Count;
-                foreach (var q in stages[currentStageIndex].quests)
+                SlidePanelOut(() =>
                 {
-                    q.uiInstance.FadeOutAndDestroy(() =>
+                    LoadStage(nextIndex, playFlash: false);
+                    if (nextStageShouldShow)
                     {
-                        remaining--;
-                        if (remaining <= 0)
-                        {
-                            LoadStage(currentStageIndex + 1, playFlash: true);
-                        }
-                    });
-                }
+                        SlidePanelIn();
+                    }
+                });
             });
         }
         else

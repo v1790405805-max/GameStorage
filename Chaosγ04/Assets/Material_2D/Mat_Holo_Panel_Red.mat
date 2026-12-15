@@ -44,7 +44,7 @@ Material:
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
     m_Colors:
-    - _Color: {r: 1.0592736, g: 0.24723823, b: 0.22738335, a: 0.078431375}
+    - _Color: {r: 4.2370944, g: 0.98895293, b: 0.9095334, a: 0.078431375}
     - _GlintColor: {r: 1.7207954, g: 0.43245113, b: 0.4526804, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
