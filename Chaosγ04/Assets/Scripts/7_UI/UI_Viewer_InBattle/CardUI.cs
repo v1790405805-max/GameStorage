@@ -332,6 +332,9 @@ public class CardUI : MonoBehaviour,
     // --- 2. 拖拽交互 ---
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (PlayerOrientationController.Instance != null && PlayerOrientationController.Instance.ButtonsVisible)
+            return;
+
         if (isDisplayOnly || isSelectingMode)
             return;
 

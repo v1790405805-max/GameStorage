@@ -1,13 +1,10 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 长按玩家角色 → 显示 4 个操作 Button；常态隐藏；点击其他任意处（格子 / 其它 UI）→ 隐藏。
-/// 位移朝向模式：确认目标格后显示按钮，选择方向后执行位移，并在位移结束时应用所选朝向。
+/// 选定目标格或长按原地后，移出该格预选方向，再单击确认。
 /// </summary>
 public class PlayerOrientationController : MonoBehaviour
 {
@@ -18,12 +15,15 @@ public class PlayerOrientationController : MonoBehaviour
     }
 
     [Header("视觉管理器引用")]
+    [Tooltip("用于读取格子尺寸和设置朝向高亮。留空时自动查找场景中的网格视觉管理器。")]
     [SerializeField] private GridVisualManager visualManager;
 
-    [Header("角色移动控制器引")]
+    [Header("角色移动控制器引用")]
+    [Tooltip("负责更新移动虚影、执行移动和取消待确认的移动。留空时自动查找。")]
     [SerializeField] private PlayerMoveController playerMoveController;
 
     [Header("角色动画控制器引用")]
+    [Tooltip("用于更新角色的水平和垂直朝向参数。留空时优先在玩家移动控制器的子节点中查找。")]
     [SerializeField] private Animator characterAnimator;
 
     [Header("3D 朝向视觉节点（2D 模型留空）")]
@@ -37,16 +37,20 @@ public class PlayerOrientationController : MonoBehaviour
     [Tooltip("新战斗开始时使用的唯一朝向数据；模型表现会据此同步")]
     [SerializeField] private Vector2Int initialOrientation = new Vector2Int(1, 0);
 
-    [Header("朝向按钮（运行时默认隐藏）")]
+    [Header("朝向箭头（运行时默认隐藏）")]
+    [Tooltip("绑定前方箭头的按钮组件，对应世界坐标 X 轴正方向。")]
     [SerializeField] private Button buttonFront;
+    [Tooltip("绑定后方箭头的按钮组件，对应世界坐标 X 轴负方向。")]
     [SerializeField] private Button buttonBack;
+    [Tooltip("绑定左侧箭头的按钮组件，对应世界坐标 Z 轴正方向。")]
     [SerializeField] private Button buttonLeft;
+    [Tooltip("绑定右侧箭头的按钮组件，对应世界坐标 Z 轴负方向。")]
     [SerializeField] private Button buttonRight;
     [Tooltip("四个方向按钮的共同父节点；留空时自动取第一个按钮的父节点")]
     [SerializeField] private Transform orientationButtonsRoot;
 
     [Header("玩家朝向样式")]
-    [Tooltip("长按显示朝向按钮时，角色周围格子使用的专属高亮样式资产（GridStyleData）")]
+    [Tooltip("原地转向时高亮玩家所在格，移动选向时高亮目标格。留空时不应用专属高亮。")]
     [SerializeField] private GridStyleData playerOrientationStyle;
 
     [Header("长按用时参数")]
@@ -54,8 +58,8 @@ public class PlayerOrientationController : MonoBehaviour
     [Min(0.1f)]
     [SerializeField] private float longPressDuration = 0.5f;
 
-    [Header("方向按钮隐藏")]
-    [Tooltip("点击方向按钮后，按钮保持显示并停止响应的时间（秒）")]
+    [Header("原地转向确认反馈")]
+    [Tooltip("确认原地转向后，箭头保持显示且不再响应输入的时间（秒）。移动选向确认后立即隐藏。")]
     [Min(0f)]
     [SerializeField] private float hideButtonDelay = 1f;
 
@@ -70,7 +74,6 @@ public class PlayerOrientationController : MonoBehaviour
 
     private bool buttonsVisible = false;
     private float pressStartTime = -1f;
-    private bool longPressTriggered = false;
     private bool directionButtonInputLocked = false;
     private OrientationMode activeMode = OrientationMode.ManualAdjustment;
     private CellManager pendingMoveStartCell;
@@ -84,9 +87,94 @@ public class PlayerOrientationController : MonoBehaviour
     private Coroutine hideButtonsRoutine;
     private Coroutine postMoveFacingRoutine;
 
-    private PointerEventData cachedPointerEventData;
-    private readonly List<RaycastResult> uiRaycastResults = new List<RaycastResult>();
-    private readonly List<EventTrigger.Entry> directionHoverEntries = new List<EventTrigger.Entry>();
+    [Header("朝向预选")]
+    [Tooltip("鼠标越过方向分界线后，需继续偏转的角度（度）。数值越大，越不容易在两个方向间反复切换。设为 0 可关闭防抖。")]
+    [SerializeField, Range(0f, 15f)] private float switchMarginDegrees = 6f;
+
+    [System.Serializable]
+    private struct ArrowStyle
+    {
+        [Header("箭头外观")]
+        [InspectorName("颜色与透明度")]
+        [Tooltip("箭头主体颜色，A 通道控制整个箭头的透明度，包括流光。")]
+        public Color color;
+        [InspectorName("大小倍率"), Min(0f)]
+        [Tooltip("相对场景中箭头原始大小的倍数。1 保持原大小，1.2 放大到 120%。")]
+        public float size;
+        [InspectorName("径向偏移"), Range(-1f, 2f)]
+        [Tooltip("相对箭头原始中心距离的偏移比例。0 保持原位，0.1 向外移动 10%，负值向内移动。")]
+        public float offset;
+
+        [Header("循环流光")]
+        [InspectorName("流光强度"), Min(0f)]
+        [Tooltip("0 关闭流光，1 让光带中心显示设定的流光颜色。大于 1 时提高亮度，过亮可能导致颜色偏白。")]
+        public float intensity;
+        [InspectorName("流光周期（秒）"), Min(0.05f)]
+        [Tooltip("统一流动时长为 0 时生效。光带完成一次循环所需的秒数，越小越快。")]
+        public float period;
+
+        public static ArrowStyle Lerp(ArrowStyle from, ArrowStyle to, float t)
+        {
+            return new ArrowStyle
+            {
+                color = Color.Lerp(from.color, to.color, t),
+                size = Mathf.Lerp(from.size, to.size, t),
+                offset = Mathf.Lerp(from.offset, to.offset, t),
+                intensity = Mathf.Lerp(from.intensity, to.intensity, t),
+                period = Mathf.Lerp(from.period, to.period, t)
+            };
+        }
+    }
+
+    [Header("箭头状态")]
+    [InspectorName("基础状态")]
+    [Tooltip("鼠标首次移出目标格之前，四个箭头共同使用的外观。")]
+    [SerializeField] private ArrowStyle idleStyle = new ArrowStyle
+    {
+        color = new Color(0.3f, 0.88f, 0.46f, 0.8f), size = 1f, offset = 0f,
+        intensity = 1f, period = 0.8f
+    };
+    [InspectorName("选中状态")]
+    [Tooltip("预选方向对应的箭头外观。鼠标回到目标格后继续保留。")]
+    [SerializeField] private ArrowStyle selectedStyle = new ArrowStyle
+    {
+        color = new Color(0.55f, 1f, 0.52f, 1f), size = 1.15f, offset = 0.08f,
+        intensity = 1.6f, period = 0.55f
+    };
+    [InspectorName("未选中状态")]
+    [Tooltip("已有预选方向时，其余三个箭头使用的外观。")]
+    [SerializeField] private ArrowStyle dimmedStyle = new ArrowStyle
+    {
+        color = new Color(0.3f, 0.88f, 0.46f, 0.3f), size = 0.95f, offset = 0f,
+        intensity = 0.35f, period = 1.2f
+    };
+    [InspectorName("切换时长（秒）")]
+    [Tooltip("颜色、大小、位置和流光在状态间过渡的时间。设为 0 立即切换。")]
+    [SerializeField, Min(0f)] private float transitionDuration = 0.1f;
+
+    [Header("箭头流光（所有状态）")]
+    [InspectorName("流光颜色")]
+    [Tooltip("光带中心的颜色，向两侧渐变为箭头底色。使用高动态范围曝光可提高亮度。")]
+    [SerializeField, ColorUsage(false, true)] private Color flowColor = Color.white;
+    [InspectorName("流光宽度（半宽比例）")]
+    [Tooltip("从光带中心到单侧边缘的距离，占箭头长度的比例。例如 0.2 表示整条光带覆盖箭头长度的 40%，包含两侧渐隐区域。")]
+    [SerializeField, Range(0.01f, 1f)] private float flowWidth = 0.22f;
+    [InspectorName("统一流动时长（秒）")]
+    [Tooltip("大于 0 时统一控制三种状态完成一次流动的时间，最短 0.05 秒。数值越小越快。设为 0 时使用各状态的流光周期。")]
+    [SerializeField, Min(0f)] private float flowDuration = 0f;
+
+    [Header("箭头描边（所有状态）")]
+    [InspectorName("描边颜色")]
+    [Tooltip("箭头外轮廓和镂空边缘的颜色。A 通道控制描边透明度，整体随箭头淡化。")]
+    [SerializeField] private Color outlineColor = new Color(0.025f, 0.09f, 0.12f, 0.95f);
+    [InspectorName("描边宽度（屏幕像素）")]
+    [Tooltip("从箭头边缘向外扩展的宽度，设为 0 关闭描边。镜头拉远时可调小，避免遮住底部留白。")]
+    [SerializeField, Range(0f, 4f)] private float outlineWidth = 1.5f;
+
+    private DirectionArrow[] arrows;
+    private DirectionArrow selectedArrow;
+    private CellManager selectionCell;
+    private Vector2 entryPointer;
 
     private static readonly int HorizontalHash = Animator.StringToHash("Horizontal");
     private static readonly int VerticalHash = Animator.StringToHash("Vertical");
@@ -121,82 +209,175 @@ public class PlayerOrientationController : MonoBehaviour
 
         ResolveOrientationButtonsRoot();
         CaptureOrientationButtonsRootPose();
-        RegisterButtonEvents();
-    }
-
-    private void RegisterButtonEvents()
-    {
-        // Front
-        if (buttonFront != null)
-            buttonFront.onClick.AddListener(
-                () => HandleDirectionButtonClicked(OrientationCore.Front));
-
-        // Right
-        if (buttonRight != null)
-            buttonRight.onClick.AddListener(
-                () => HandleDirectionButtonClicked(OrientationCore.Right));
-
-        // Back
-        if (buttonBack != null)
-            buttonBack.onClick.AddListener(
-                () => HandleDirectionButtonClicked(OrientationCore.Back));
-
-        // Left
-        if (buttonLeft != null)
-            buttonLeft.onClick.AddListener(
-                () => HandleDirectionButtonClicked(OrientationCore.Left));
-
-        RegisterDirectionHoverEvents(buttonFront, OrientationCore.Front);
-        RegisterDirectionHoverEvents(buttonRight, OrientationCore.Right);
-        RegisterDirectionHoverEvents(buttonBack, OrientationCore.Back);
-        RegisterDirectionHoverEvents(buttonLeft, OrientationCore.Left);
-    }
-
-    private void RegisterDirectionHoverEvents(Button button, Vector2Int orientation)
-    {
-        if (button == null)
-            return;
-
-        EventTrigger trigger = button.GetComponent<EventTrigger>();
-        if (trigger == null)
-            trigger = button.gameObject.AddComponent<EventTrigger>();
-
-        EventTrigger.Entry enterEntry = new EventTrigger.Entry
+        arrows = new[]
         {
-            eventID = EventTriggerType.PointerEnter
+            new DirectionArrow(buttonFront, OrientationCore.Front),
+            new DirectionArrow(buttonRight, OrientationCore.Right),
+            new DirectionArrow(buttonBack, OrientationCore.Back),
+            new DirectionArrow(buttonLeft, OrientationCore.Left)
         };
-        enterEntry.callback.AddListener(
-            _ => HandleDirectionButtonHoverEntered(orientation));
+    }
 
-        EventTrigger.Entry exitEntry = new EventTrigger.Entry
+    private sealed class DirectionArrow
+    {
+        private static readonly int Flow = Shader.PropertyToID("_ArrowFlow");
+        private static readonly int Glow = Shader.PropertyToID("_ArrowGlow");
+        private static readonly int BoundsY = Shader.PropertyToID("_ArrowBoundsY");
+        private static readonly int OutlineColor = Shader.PropertyToID("_ArrowOutlineColor");
+        private static readonly int OutlineWidth = Shader.PropertyToID("_ArrowOutlineWidth");
+        public readonly Vector2Int Direction;
+        public readonly Button Button;
+        private readonly Image image;
+        private readonly Material originalMaterial;
+        private readonly Material material;
+        private readonly Vector2 position;
+        private readonly Vector3 scale;
+        private ArrowStyle current;
+        private ArrowStyle previous;
+        private DirectionArrow lastSelection;
+        private float transitionTime;
+        private float phase;
+
+        public DirectionArrow(Button button, Vector2Int direction)
         {
-            eventID = EventTriggerType.PointerExit
-        };
-        exitEntry.callback.AddListener(_ => HandleDirectionButtonHoverExited());
+            Button = button;
+            Direction = direction;
+            if (button == null) return;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            image = button.image;
+            if (image == null) return;
+            image.raycastTarget = false;
+            position = image.rectTransform.anchoredPosition;
+            scale = image.rectTransform.localScale;
+            // Map001 已在 Image 上绑定流光材质。每个箭头单独复制，避免互相覆盖参数。
+            originalMaterial = image.material;
+            if (originalMaterial.HasProperty(Flow))
+                material = new Material(originalMaterial);
+            else
+            {
+                // 兼容仍绑定普通 UI 材质的旧场景。
+                Shader shader = Shader.Find("UI/OrientationArrowFlow");
+                if (shader == null)
+                {
+                    Debug.LogError("请在箭头 Image 上绑定 UI_OrientationArrowFlow 材质。", image);
+                    return;
+                }
+                material = new Material(shader);
+            }
+            image.material = material;
+            Vector4 uv = image.sprite != null
+                ? UnityEngine.Sprites.DataUtility.GetOuterUV(image.sprite)
+                : new Vector4(0, 0, 1, 1);
+            material.SetVector(BoundsY, new Vector4(uv.y, 1f / Mathf.Max(0.0001f, uv.w - uv.y), 0, 0));
+        }
 
-        trigger.triggers.Add(enterEntry);
-        trigger.triggers.Add(exitEntry);
-        directionHoverEntries.Add(enterEntry);
-        directionHoverEntries.Add(exitEntry);
+        public void Render(PlayerOrientationController owner, float dt, bool reset = false)
+        {
+            if (image == null) return;
+            DirectionArrow selected = owner.selectedArrow;
+            ArrowStyle target = selected == null ? owner.idleStyle :
+                selected == this ? owner.selectedStyle : owner.dimmedStyle;
+            if (reset || lastSelection != selected)
+            {
+                lastSelection = selected;
+                previous = reset ? target : current;
+                transitionTime = reset ? owner.transitionDuration : 0f;
+            }
+
+            transitionTime += dt;
+            current = transitionTime >= owner.transitionDuration ? target :
+                ArrowStyle.Lerp(previous, target, transitionTime / owner.transitionDuration);
+            image.rectTransform.localScale = scale * current.size;
+            image.rectTransform.anchoredPosition = position * (1f + current.offset);
+            image.color = current.color;
+            if (material == null) return;
+
+            float period = owner.flowDuration > 0f ? owner.flowDuration : current.period;
+            phase = Mathf.Repeat(phase + dt / Mathf.Max(0.05f, period), 1f);
+            material.SetColor(Glow, owner.flowColor);
+            material.SetColor(OutlineColor, owner.outlineColor);
+            material.SetFloat(OutlineWidth, owner.outlineWidth);
+            material.SetVector(Flow, new Vector4(phase, owner.flowWidth, current.intensity, 0f));
+        }
+
+        public void Dispose()
+        {
+            if (material == null) return;
+            if (image != null && image.material == material)
+                image.material = originalMaterial;
+            Object.Destroy(material);
+        }
     }
 
-    private void HandleDirectionButtonHoverEntered(Vector2Int orientation)
+    private void UpdateSelection(Mouse mouse)
     {
-        if (activeMode != OrientationMode.MoveFacing || moveInProgress || playerMoveController == null)
+        if (directionButtonInputLocked) return;
+        if (mouse.rightButton.wasPressedThisFrame)
+        {
+            // 位移时由 PlayerMoveController 恢复可达范围。
+            if (activeMode == OrientationMode.ManualAdjustment) HideButtons();
+            return;
+        }
+        if (selectionCell == null || playerMoveController == null)
+        {
+            HideButtons();
+            return;
+        }
+
+        Camera cam = MainCameraAppoint.Current;
+        Vector2 pointer = mouse.position.ReadValue();
+        if (cam == null || !cam.pixelRect.Contains(pointer) || playerMoveController.IsPointerOverBlockingUI())
             return;
 
-        playerMoveController.PreviewMoveOrientation(orientation);
+        // 刚进入时即使点在边缘也不能自动选中。回到中心保留上一次有效选择。
+        if (selectedArrow == null && pointer == entryPointer) return;
+        Vector3 center = selectionCell.transform.position;
+        Ray ray = cam.ScreenPointToRay(pointer);
+        GridManager grid = visualManager.GridManager;
+        bool inside = false;
+        if (new Plane(Vector3.up, center).Raycast(ray, out float distance))
+        {
+            Vector3 offset = ray.GetPoint(distance) - center;
+            inside = Mathf.Abs(offset.x) <= grid.cellWidth * 0.5f &&
+                     Mathf.Abs(offset.z) <= grid.cellLength * 0.5f;
+        }
+        if (!inside) PreviewDirection(cam, center, pointer);
+
+        if (mouse.leftButton.wasPressedThisFrame && selectedArrow != null &&
+            selectedArrow.Button != null && selectedArrow.Button.IsInteractable())
+            ConfirmDirection(selectedArrow.Direction);
     }
 
-    private void HandleDirectionButtonHoverExited()
+    private void PreviewDirection(Camera cam, Vector3 center, Vector2 pointer)
     {
-        if (activeMode != OrientationMode.MoveFacing || moveInProgress || playerMoveController == null)
-            return;
+        Vector2 origin = cam.WorldToScreenPoint(center);
+        Vector2 input = pointer - origin;
+        DirectionArrow best = null;
+        float bestAngle = float.PositiveInfinity;
+        foreach (DirectionArrow arrow in arrows)
+        {
+            // 逻辑 +Z 对应世界 -Z，投影不依赖相邻格是否存在。
+            Vector3 axis = new Vector3(arrow.Direction.x, 0f, -arrow.Direction.y);
+            Vector2 projected = (Vector2)cam.WorldToScreenPoint(center + axis) - origin;
+            if (projected.sqrMagnitude < 0.001f) continue;
+            float angle = Vector2.Angle(input, projected);
+            // 越过分界线时两个夹角一增一减，差值为偏转角的两倍。
+            if (arrow == selectedArrow) angle -= 2f * switchMarginDegrees;
+            if (angle >= bestAngle) continue;
+            bestAngle = angle;
+            best = arrow;
+        }
 
-        playerMoveController.RestoreMovePreviewDirection();
+        if (best == null || best == selectedArrow) return;
+        selectedArrow = best;
+        if (activeMode == OrientationMode.MoveFacing)
+            playerMoveController.PreviewMoveOrientation(best.Direction);
+        else
+            ApplyOrientationToView(best.Direction);
     }
 
-    private void HandleDirectionButtonClicked(Vector2Int orientation)
+    private void ConfirmDirection(Vector2Int orientation)
     {
         if (directionButtonInputLocked) return;
 
@@ -204,17 +385,18 @@ public class PlayerOrientationController : MonoBehaviour
 
         if (activeMode == OrientationMode.MoveFacing)
         {
-            HandleMoveFacingButtonClicked(orientation);
+            ConfirmMoveFacing(orientation);
             return;
         }
 
+        playerMoveController.SuppressMapFocusUntilRelease();
         SetOrientation(orientation);
         if (hideButtonsRoutine != null)
             StopCoroutine(hideButtonsRoutine);
         hideButtonsRoutine = StartCoroutine(HideButtonsAfterDelay());
     }
 
-    private void HandleMoveFacingButtonClicked(Vector2Int orientation)
+    private void ConfirmMoveFacing(Vector2Int orientation)
     {
         if (moveInProgress ||
             playerMoveController == null ||
@@ -309,14 +491,8 @@ public class PlayerOrientationController : MonoBehaviour
         if (Instance == this)
             Instance = null;
 
-        if (buttonFront != null) buttonFront.onClick.RemoveAllListeners();
-        if (buttonBack != null) buttonBack.onClick.RemoveAllListeners();
-        if (buttonLeft != null) buttonLeft.onClick.RemoveAllListeners();
-        if (buttonRight != null) buttonRight.onClick.RemoveAllListeners();
-
-        foreach (EventTrigger.Entry entry in directionHoverEntries)
-            entry.callback.RemoveAllListeners();
-        directionHoverEntries.Clear();
+        if (arrows != null)
+            foreach (DirectionArrow arrow in arrows) arrow.Dispose();
     }
 
     private void Start()
@@ -370,28 +546,21 @@ public class PlayerOrientationController : MonoBehaviour
         if (moveFacingModeEnteredFrame == Time.frameCount)
         {
             pressStartTime = -1f;
-            longPressTriggered = false;
             return;
         }
 
         if (Mouse.current == null || visualManager == null || visualManager.GridManager == null)
             return;
 
-        // 仅在鼠标按键相关的帧做处理，避免每帧多余开销
-        bool leftDown = Mouse.current.leftButton.isPressed;
-        if (!leftDown && !Mouse.current.leftButton.wasPressedThisFrame && !Mouse.current.leftButton.wasReleasedThisFrame)
-            return;
-
-        bool moveFacingActive = activeMode == OrientationMode.MoveFacing;
-        bool overAnyUI, overOurButtons;
-        RaycastUI(out overAnyUI, out overOurButtons);
-
-        if (overAnyUI)
+        if (buttonsVisible)
         {
-            // 点在自己的按钮上：不做任何处理（交给 Button 的 onClick）
-            // 点在其它 UI（手牌、结束回合等）：视为“点击其他地方”，收起按钮
-            if (!overOurButtons && !moveFacingActive)
-                HideButtons();
+            UpdateSelection(Mouse.current);
+            return;
+        }
+
+        if (!Mouse.current.leftButton.isPressed || playerMoveController == null ||
+            playerMoveController.IsUsingCard || playerMoveController.IsPointerOverBlockingUI())
+        {
             pressStartTime = -1f;
             return;
         }
@@ -407,91 +576,16 @@ public class PlayerOrientationController : MonoBehaviour
             ? hit.collider.GetComponentInParent<CellManager>()
             : null;
 
-        bool onPlayerCell = playerMoveController != null
-            && playerMoveController.IsPlayerGridCell(cellUnderMouse);
+        if (!playerMoveController.IsPlayerGridCell(cellUnderMouse))
+        {
+            pressStartTime = -1f;
+            return;
+        }
 
         if (Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            if (onPlayerCell)
-            {
-                // 在角色上按下：开始长按计时
-                pressStartTime = Time.time;
-                longPressTriggered = false;
-            }
-            else
-            {
-                // 点击其他地方：收起按钮（移动范围仍由 PlayerMoveController 清除）
-                if (!moveFacingActive)
-                    HideButtons();
-                pressStartTime = -1f;
-            }
-        }
-
-        // 按住过程中：持续停留在角色格上达到时长 → 显示按钮（每次按下只触发一次）
-        if (leftDown && pressStartTime >= 0f && !longPressTriggered)
-        {
-            if (!onPlayerCell)
-            {
-                // 按住期间滑出了角色所在格，取消本次长按
-                pressStartTime = -1f;
-            }
-            else if (Time.time - pressStartTime >= longPressDuration)
-            {
-                ShowButtons();
-                longPressTriggered = true;
-            }
-        }
-
-        if (Mouse.current.leftButton.wasReleasedThisFrame)
-            pressStartTime = -1f;
-    }
-
-    /// <summary>
-    /// 用 EventSystem 做 UI 命中检测，区分“自己的按钮”与“其它 UI”
-    /// </summary>
-    private void RaycastUI(out bool overAnyUI, out bool overOurButtons)
-    {
-        overAnyUI = false;
-        overOurButtons = false;
-        if (EventSystem.current == null) return;
-
-        if (cachedPointerEventData == null)
-            cachedPointerEventData = new PointerEventData(EventSystem.current);
-        cachedPointerEventData.position = Mouse.current.position.ReadValue();
-
-        uiRaycastResults.Clear();
-        EventSystem.current.RaycastAll(cachedPointerEventData, uiRaycastResults);
-
-        for (int i = 0; i < uiRaycastResults.Count; i++)
-        {
-            GameObject go = uiRaycastResults[i].gameObject;
-            if (go == null) continue;
-            overAnyUI = true;
-
-            // 是否命中我们管理的按钮（含按钮的子物体，如 Image / Text）
-            Transform t = go.transform;
-            while (t != null)
-            {
-                if (IsOurButtonTransform(t))
-                {
-                    overOurButtons = true;
-                    return;
-                }
-                t = t.parent;
-            }
-        }
-    }
-
-    /// <summary>
-    /// 检查指定 Transform 是否为 4 个方向按钮之一
-    /// </summary>
-    private bool IsOurButtonTransform(Transform t)
-    {
-        if (buttonFront != null && t == buttonFront.transform) return true;
-        if (buttonBack != null && t == buttonBack.transform) return true;
-        if (buttonLeft != null && t == buttonLeft.transform) return true;
-        if (buttonRight != null && t == buttonRight.transform) return true;
-        return false;
+            pressStartTime = Time.time;
+        if (pressStartTime >= 0f && Time.time - pressStartTime >= longPressDuration)
+            ShowButtons();
     }
 
     public void ShowButtons()
@@ -554,7 +648,12 @@ public class PlayerOrientationController : MonoBehaviour
         // 朝向状态下渲染专属格子样式（玩家朝向样式，点状只涂玩家格）
         ApplyOrientationStyle();
 
+        selectionCell = activeMode == OrientationMode.MoveFacing ? pendingMoveEndCell : GetPlayerCell();
+        selectedArrow = null;
+        entryPointer = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+        pressStartTime = -1f;
         SetButtonsActive(true);
+        foreach (DirectionArrow arrow in arrows) arrow.Render(this, 0f, reset: true);
         buttonsVisible = true;
     }
 
@@ -575,6 +674,10 @@ public class PlayerOrientationController : MonoBehaviour
     {
         bool wasVisible = buttonsVisible;
         bool wasMoveFacing = activeMode == OrientationMode.MoveFacing && !moveInProgress;
+        if (wasVisible && activeMode == OrientationMode.ManualAdjustment && selectedArrow != null)
+            ApplyOrientationToView(Orientation);
+        selectedArrow = null;
+        selectionCell = null;
         SetButtonsActive(false);
         buttonsVisible = false;
         directionButtonInputLocked = false;
@@ -664,7 +767,11 @@ public class PlayerOrientationController : MonoBehaviour
         // GridHoverController 无交互上下文时，会用通用悬停色覆盖悬停格，并在鼠标移开后还原为普通色；
         // 这里在每帧 LateUpdate 重新涂色，保证朝向样式不被悬停逻辑覆盖消失（全部 Update 先于 LateUpdate 执行）。
         if (buttonsVisible)
+        {
             ApplyOrientationStyle();
+            foreach (DirectionArrow arrow in arrows)
+                arrow.Render(this, Time.unscaledDeltaTime);
+        }
     }
 
     /// <summary>
@@ -691,6 +798,8 @@ public class PlayerOrientationController : MonoBehaviour
         if (playerMoveController == null || visualManager == null || visualManager.GridManager == null)
             return null;
 
+        if (playerMoveController.PlayerOccupiedCell != null)
+            return playerMoveController.PlayerOccupiedCell;
         Vector2Int pos = playerMoveController.PlayerGridPos;
         if (!visualManager.GridManager.IsValidGridPosition(pos.x, pos.y))
             return null;

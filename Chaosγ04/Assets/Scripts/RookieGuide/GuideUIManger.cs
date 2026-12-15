@@ -75,6 +75,8 @@ public sealed class GuideUIStage
     [Header("隐藏时机")]
     [Tooltip("勾选后，该 UI 显示后不会自动隐藏，也不会阻塞 Guide 进入下一步。")]
     [SerializeField] private bool dontHide;
+    [Tooltip("选择朝向时暂时隐藏，取消时恢复。一旦开始手动移动，本次提示即结束。适用于不含文本步骤的常驻 UI。")]
+    [SerializeField] private bool hideWhileSelectingFacing;
     [Tooltip("鼠标左键在屏幕任意位置按下时隐藏该 UI。")]
     [SerializeField] private bool hideOnAnyPointerClick;
     [Tooltip("当前引导行为进入这些阶段时，隐藏该 UI。可以配置多个隐藏触发阶段。")]
@@ -98,6 +100,7 @@ public sealed class GuideUIStage
     public string StageName => stageName;
     public string ExternalTriggerId => externalTriggerId;
     public bool DontHide => dontHide;
+    public bool HideWhileSelectingFacing => dontHide && hideWhileSelectingFacing;
     public IReadOnlyList<GuideBehaviorPhase> HidePhases => hidePhases;
     public bool HideOnAnyPointerClick => hideOnAnyPointerClick;
     public GameObject UITarget => uiTarget;
@@ -213,6 +216,8 @@ public sealed class GuideUIManger : MonoBehaviour
     [Header("引导引用")]
     [Tooltip("引导行为与输入权限管理器。留空时自动查找。")]
     [SerializeField] private GuideManager guideManager;
+    [Tooltip("用于检测手动移动开始，结束对应的移动提示。")]
+    [SerializeField] private PlayerMoveController playerMoveController;
 
     [Header("引导界面行为绑定")]
     [Tooltip("每个引导行为对应的 Stage 集合，与 GuideManager 行为列表分离维护。")]
@@ -292,6 +297,25 @@ public sealed class GuideUIManger : MonoBehaviour
             if (HasTextSteps(activeStage))
             {
                 TryActivatePendingTextStage(index);
+                continue;
+            }
+
+            if (activeStage.Stage.HideWhileSelectingFacing)
+            {
+                // 确认和取消都会关闭朝向按钮，先判断是否已开始移动。
+                if (playerMoveController != null && playerMoveController.IsManualMoveInProgress)
+                {
+                    HideStageAt(index);
+                    continue;
+                }
+
+                var orientation = PlayerOrientationController.Instance;
+                bool visible = orientation == null || !orientation.ButtonsVisible;
+                GameObject target = activeStage.Stage.UITarget;
+                if (target != null && target.activeSelf != visible)
+                {
+                    target.SetActive(visible);
+                }
                 continue;
             }
 
