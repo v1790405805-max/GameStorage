@@ -40,6 +40,7 @@ Shader "Custom/SpriteAffectedByLight"
             ZTest LEqual
 
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
 
@@ -70,6 +71,7 @@ Shader "Custom/SpriteAffectedByLight"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
 
+            #include "Assets/EnvironmentPBR/Shaders/MapIndirect.hlsl"
             struct Attributes
             {
                 float4 positionOS   : POSITION;
@@ -335,6 +337,7 @@ Shader "Custom/SpriteAffectedByLight"
                 #endif
 
                 // 6. PBR 光照与雾混合
+                inputData.bakedGI = MapIndirect(inputData.positionWS, inputData.normalWS, inputData.bakedGI);
                 half4 color = UniversalFragmentPBRWithShadowStrength(inputData, surfaceData);
                 // 光照强度：0 = 完全不受光照影响（原图直出），1 = 完整光照
                 color.rgb = lerp(albedo, color.rgb, saturate(_LightIntensity));

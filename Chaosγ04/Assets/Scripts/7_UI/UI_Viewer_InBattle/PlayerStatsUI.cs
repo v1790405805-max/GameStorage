@@ -66,6 +66,13 @@ public class PlayerStatsUI : MonoBehaviour
     private int lastHP;
     private int lastArmor;
     private Vector3 pulseDefaultScale = Vector3.one;
+    [Header("Armor Decay")]
+    [Min(0f)] public float armorDecayDuration = 0.55f;
+    public float armorDecayExpandScale = 1.08f;
+    public float armorDecayShrinkScale = 0.88f;
+    public RectTransform armorDecayTarget;
+    public Color armorDecayColor = new Color(0.72f, 0.85f, 1f);
+    private Sequence armorDecaySeq;
     private Sequence armorPulseSeq;
     private Tween armorFadeInTween;
     private Tween armorFlashTween;
@@ -161,6 +168,7 @@ public class PlayerStatsUI : MonoBehaviour
         if (isSubscribed || CombatStatsManager.Instance == null) return;
 
         CombatStatsManager.Instance.OnStatsChanged += HandleStatsChanged;
+        CombatStatsManager.Instance.OnArmorDecayed += PlayArmorDecay;
         isSubscribed = true;
     }
 
@@ -171,6 +179,7 @@ public class PlayerStatsUI : MonoBehaviour
         if (CombatStatsManager.Instance != null)
         {
             CombatStatsManager.Instance.OnStatsChanged -= HandleStatsChanged;
+            CombatStatsManager.Instance.OnArmorDecayed -= PlayArmorDecay;
         }
         isSubscribed = false;
     }
@@ -215,6 +224,35 @@ public class PlayerStatsUI : MonoBehaviour
         }
 
         // 2. 护盾 (Armor)：有盾显示，无盾隐藏
+        if (armorDecaySeq != null && currentArmor != lastArmor)
+            armorDecaySeq.Kill();
+
+        if (armorDecaySeq == null)
+            RefreshArmor(currentArmor, armorAppearedFromNone, armorGained, armorDecreased);
+
+        // 3. 能量 (Energy - 仅数字)
+        if (energyText != null)
+        {
+            energyText.text = FormatSafe(energyFormat, stats.currentEnergy, stats.maxEnergy);
+        }
+
+        // 4. 行动点 (Action Point - 仅数字)
+        if (actionPointText != null)
+        {
+            actionPointText.text = FormatSafe(actionPointFormat, stats.currentActionPoint, stats.maxActionPoint);
+        }
+
+        lastHP = currentHP;
+        lastArmor = currentArmor;
+        hasInitializedStats = true;
+    }
+
+    /// <summary>
+    /// 护盾部件从无到有时的平滑渐入
+    /// </summary>
+    private void RefreshArmor(int currentArmor, bool armorAppearedFromNone, bool armorGained, bool armorDecreased)
+    {
+        bool hasArmor = currentArmor > 0;
         if (!hasArmor)
         {
             StopArmorPulseTween(resetVisuals: true);
@@ -256,27 +294,76 @@ public class PlayerStatsUI : MonoBehaviour
         {
             PlayFlash(armorFlashOverlay, ref armorFlashTween, armorFlashPeakAlpha, armorFlashFadeDuration);
         }
-
-        // 3. 能量 (Energy - 仅数字)
-        if (energyText != null)
-        {
-            energyText.text = FormatSafe(energyFormat, stats.currentEnergy, stats.maxEnergy);
-        }
-
-        // 4. 行动点 (Action Point - 仅数字)
-        if (actionPointText != null)
-        {
-            actionPointText.text = FormatSafe(actionPointFormat, stats.currentActionPoint, stats.maxActionPoint);
-        }
-
-        lastHP = currentHP;
-        lastArmor = currentArmor;
-        hasInitializedStats = true;
     }
 
-    /// <summary>
-    /// 护盾部件从无到有时的平滑渐入
-    /// </summary>
+    private void PlayArmorDecay(int previous, int remaining)
+    {
+        armorDecaySeq?.Kill();
+        lastArmor = remaining;
+        if (!hasInitializedStats || armorDecayDuration <= 0f) return;
+
+        StopArmorPulseTween(resetVisuals: true);
+        armorFadeInTween?.Kill();
+        armorFlashTween?.Kill();
+        if (armorFlashOverlay != null) armorFlashOverlay.alpha = 0f;
+        SetArmorObjectsActive(true);
+        if (armorGroupCanvasGroup != null) armorGroupCanvasGroup.alpha = 1f;
+
+        var target = armorDecayTarget;
+        if (target == null && armorGroupCanvasGroup != null)
+            target = armorGroupCanvasGroup.transform as RectTransform;
+        if (target == null && armorText != null) target = armorText.rectTransform;
+
+        Vector3 scale = target != null ? target.localScale : Vector3.one;
+        Color color = armorText != null ? armorText.color : Color.white;
+        float intro = armorDecayDuration * 0.18f;
+        float drain = armorDecayDuration * 0.55f;
+        float settle = armorDecayDuration - intro - drain;
+        var seq = armorDecaySeq = DOTween.Sequence().SetUpdate(true);
+        seq.AppendInterval(armorDecayDuration);
+        if (target != null)
+        {
+            seq.Insert(0f, target.DOScale(scale * armorDecayExpandScale, intro));
+            seq.Insert(intro, target.DOScale(scale * armorDecayShrinkScale, drain).SetEase(Ease.InOutQuad));
+            seq.Insert(intro + drain, target.DOScale(remaining > 0 ? scale : scale * 0.6f, settle)
+                .SetEase(remaining > 0 ? Ease.OutBack : Ease.InQuad));
+        }
+
+        if (armorText != null)
+        {
+            int displayed = previous;
+            armorText.text = FormatSafe(armorFormat, previous);
+            seq.Insert(0f, armorText.DOColor(armorDecayColor, intro));
+            seq.Insert(intro, DOTween.To(() => displayed, value =>
+            {
+                displayed = value;
+                armorText.text = FormatSafe(armorFormat, value);
+            }, remaining, drain).SetEase(Ease.InOutQuad));
+            seq.Insert(intro + drain, armorText.DOColor(color, settle));
+        }
+
+        if (armorPulseTarget != null && armorPulseCanvasGroup != null)
+        {
+            armorPulseTarget.gameObject.SetActive(true);
+            armorPulseTarget.localScale = pulseDefaultScale * armorExpandScale;
+            seq.Insert(0f, armorPulseCanvasGroup.DOFade(armorPulseStartAlpha, intro));
+            seq.Insert(intro, armorPulseTarget.DOScale(pulseDefaultScale * armorDecayShrinkScale, drain));
+            seq.Insert(intro, armorPulseCanvasGroup.DOFade(0f, drain));
+        }
+        if (remaining == 0 && armorGroupCanvasGroup != null)
+            seq.Insert(intro + drain, armorGroupCanvasGroup.DOFade(0f, settle));
+
+        seq.OnKill(() =>
+        {
+            armorDecaySeq = null;
+            if (target != null) target.localScale = scale;
+            if (armorText != null) armorText.color = color;
+            if (armorGroupCanvasGroup != null) armorGroupCanvasGroup.alpha = 1f;
+            ResetPulseVisuals();
+        });
+        seq.OnComplete(() => RefreshArmor(remaining, false, false, false));
+    }
+
     private void PlayArmorFadeIn()
     {
         if (armorGroupCanvasGroup == null) return;
@@ -391,6 +478,7 @@ public class PlayerStatsUI : MonoBehaviour
 
     private void StopAllTweens(bool resetVisuals)
     {
+        armorDecaySeq?.Kill();
         StopArmorPulseTween(resetVisuals);
 
         armorFadeInTween?.Kill();

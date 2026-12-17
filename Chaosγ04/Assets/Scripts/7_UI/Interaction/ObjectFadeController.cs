@@ -60,6 +60,7 @@ public class ObjectFadeController : MonoBehaviour
     }
 
     private readonly HashSet<Renderer> blockers = new HashSet<Renderer>();
+    private readonly List<MeshRenderer> visualBlockers = new List<MeshRenderer>();
     private readonly Dictionary<Renderer, FadeState> fadeStates = new Dictionary<Renderer, FadeState>();
     private readonly List<OcclusionTarget> occlusionTargets = new List<OcclusionTarget>();
     private readonly Dictionary<Transform, OcclusionTarget> occlusionTargetCache =
@@ -80,6 +81,25 @@ public class ObjectFadeController : MonoBehaviour
     {
         propertyBlock = new MaterialPropertyBlock();
         ResolvePlayerTarget();
+    }
+
+    private void OnEnable()
+    {
+        // Map001 的装饰模型没有物理碰撞体。只缓存明确使用虚化材质的静态场景网格。
+        visualBlockers.Clear();
+        Shader fadeShader = Shader.Find("Chaos/Environment/PBR Fade");
+        if (fadeShader == null) return;
+        foreach (MeshRenderer mesh in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (mesh.gameObject.scene != gameObject.scene || mesh.TryGetComponent<Collider>(out _)) continue;
+            mesh.GetSharedMaterials(materialBuffer);
+            foreach (Material mat in materialBuffer)
+            {
+                if (mat == null || mat.shader != fadeShader) continue;
+                visualBlockers.Add(mesh);
+                break;
+            }
+        }
     }
 
     private void OnDisable()
@@ -146,6 +166,19 @@ public class ObjectFadeController : MonoBehaviour
         if (targetDistance <= 0.001f)
         {
             return;
+        }
+
+        // Test in local space so rotated objects don't use an oversized world AABB.
+        foreach (MeshRenderer mesh in visualBlockers)
+        {
+            if (!mesh || !mesh.enabled || !mesh.gameObject.activeInHierarchy ||
+                (occlusionLayers.value & (1 << mesh.gameObject.layer)) == 0) continue;
+            Matrix4x4 inverse = mesh.worldToLocalMatrix;
+            Vector3 start = inverse.MultiplyPoint3x4(viewRay.origin);
+            Vector3 delta = inverse.MultiplyVector(viewRay.direction * targetDistance);
+            if (mesh.localBounds.IntersectRay(new Ray(start, delta), out float distance) &&
+                distance * distance < delta.sqrMagnitude)
+                blockers.Add(mesh);
         }
 
         int hitCount = Physics.RaycastNonAlloc(

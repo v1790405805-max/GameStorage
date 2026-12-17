@@ -1135,17 +1135,8 @@ public class MonsterCombatAction : MonsterCombatActionBase
 
         if (shouldHitPlayer)
         {
-            if (PlayerOrientationDamageController.Instance != null)
-            {
-                PlayerOrientationDamageController.Instance.ResolveMonsterAttack(
-                  AttackDamage,
-                  attackerGrid,
-                  selfIdentity);
-            }
-            else if (CombatStatsManager.Instance != null)
-            {
-                CombatStatsManager.Instance.TakeDamage(AttackDamage);
-            }
+            if (CombatStatsManager.Instance != null)
+                CombatStatsManager.Instance.TakeDamage(AttackDamage, selfIdentity, attackerGrid);
         }
 
         foreach (MonsterIdentityManager monster in hostileMonsters)

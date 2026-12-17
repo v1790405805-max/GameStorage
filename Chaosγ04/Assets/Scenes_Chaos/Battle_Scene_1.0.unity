@@ -162945,7 +162945,6 @@ GameObject:
   - component: {fileID: 1860863964}
   - component: {fileID: 1860863963}
   - component: {fileID: 1860863965}
-  - component: {fileID: 1860863966}
   m_Layer: 0
   m_Name: Adventurer
   m_TagString: Player
@@ -163137,21 +163136,6 @@ MonoBehaviour:
   clickLayerMask:
     serializedVersion: 2
     m_Bits: 0
---- !u!114 &1860863966
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1860863961}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 801552004f6ccc64990f3b9abd865c85, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerOrientationDamageController
-  gridManager: {fileID: 1996419300}
-  playerMoveController: {fileID: 1860863964}
-  damageReduction: 0.8
 --- !u!1 &1865110514
 GameObject:
   m_ObjectHideFlags: 0

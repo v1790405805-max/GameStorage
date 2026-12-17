@@ -14,30 +14,30 @@ public sealed class DefenseAbility : AbilityCore
 
     private static readonly int AttackHash = Animator.StringToHash("Attack");
 
-    private PlayerOrientationDamageController damageController;
+    private CombatStatsManager combatStats;
     private GridManager gridManager;
     private PlayerMoveController playerMoveController;
 
     protected override void OnActivated()
     {
-        damageController = PlayerOrientationDamageController.Instance;
-        if (damageController == null)
+        combatStats = CombatStatsManager.Instance;
+        if (combatStats == null)
         {
-            damageController = Object.FindFirstObjectByType<PlayerOrientationDamageController>();
+            combatStats = Object.FindFirstObjectByType<CombatStatsManager>();
         }
 
-        if (damageController != null)
+        if (combatStats != null)
         {
-            damageController.AttackFullyAbsorbedByArmor += HandleAttackFullyAbsorbedByArmor;
+            combatStats.AttackFullyAbsorbedByArmor += HandleAttackFullyAbsorbedByArmor;
         }
     }
 
     protected override void OnDeactivated()
     {
-        if (damageController != null)
+        if (combatStats != null)
         {
-            damageController.AttackFullyAbsorbedByArmor -= HandleAttackFullyAbsorbedByArmor;
-            damageController = null;
+            combatStats.AttackFullyAbsorbedByArmor -= HandleAttackFullyAbsorbedByArmor;
+            combatStats = null;
         }
 
         gridManager = null;

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbdcc457310d4b442953ea24c0d8aa56, type: 3}
+  m_Name: Sunset
+  m_EditorClassIdentifier: Assembly-CSharp::Chaos.EnvironmentPBR.EnvironmentLightingProfile
+  sky: {fileID: 2100000, guid: 659d917c7cee53447806caeba8158a28, type: 2}
+  elevation: 17
+  azimuth: -65
+  sunlight: {r: 1, g: 0.72, b: 0.46, a: 1}
+  intensity: 2.15
+  shadowStrength: 0.92
+  skyFill: {r: 0.51, g: 0.54, b: 0.78, a: 1}
+  horizonFill: {r: 0.54, g: 0.46, b: 0.56, a: 1}
+  groundFill: {r: 0.36, g: 0.42, b: 0.46, a: 1}
+  haze: {r: 0.99, g: 0.73, b: 0.6, a: 1}
+  exposureEV: -0.08
+  coolShadows: 0.105
+  warmLights: 0.085
+  aerialStrength: 0.32
+  aerialStart: 38
+  aerialRange: 28
+  useAtmosphere: 1
+  focusLead: 7
+  focusRange: 24
+  lowFog: 0.09
+  shaftStrength: 0.003
+  street: {fileID: 8900000, guid: ef518b84a0329d249958a6107a95ee5f, type: 3}
+  platform: {fileID: 8900000, guid: e4798c82d3159704b9d56bd755cfd801, type: 3}
+  landing: {fileID: 8900000, guid: a69191b36fa98b340a048ba04830a061, type: 3}
+  reflection: 0.94
+  indirect: {fileID: 11700000, guid: edb73a5e328148a4282c5231678a86e3, type: 2}
+  indirectWeight: 0.78
+  probeOrigin: {x: -14.7, y: -0.1, z: -30.3}
+  spacing: 0.6

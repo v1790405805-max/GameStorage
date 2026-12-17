@@ -287,7 +287,7 @@ public class TurnManager : MonoBehaviour
 
         if (CombatStatsManager.Instance != null)
         {
-            CombatStatsManager.Instance.ResetForNewTurn();
+            CombatStatsManager.Instance.ResetForNewTurn(decayArmor: currentRoundCount > 1);
         }
 
         AbilityCore.NotifyPlayerTurnStarted();

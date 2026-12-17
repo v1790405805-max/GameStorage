@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbdcc457310d4b442953ea24c0d8aa56, type: 3}
+  m_Name: Afternoon
+  m_EditorClassIdentifier: Assembly-CSharp::Chaos.EnvironmentPBR.EnvironmentLightingProfile
+  sky: {fileID: 2100000, guid: 6e7f86d0cfe48bc42a48e1557519e878, type: 2}
+  elevation: 55
+  azimuth: -48
+  sunlight: {r: 1, g: 0.8666667, b: 0.6, a: 1}
+  intensity: 1
+  shadowStrength: 1
+  skyFill: {r: 0.57, g: 0.71, b: 0.91, a: 1}
+  horizonFill: {r: 0.49, g: 0.61, b: 0.71, a: 1}
+  groundFill: {r: 0.36, g: 0.42, b: 0.46, a: 1}
+  haze: {r: 0.78, g: 0.89, b: 0.98, a: 1}
+  exposureEV: 0.53
+  diffuseFill: 0.24
+  coolShadows: 0.035
+  warmLights: 0.055
+  aerialStrength: 0.27
+  aerialStart: 38
+  aerialRange: 28
+  useAtmosphere: 1
+  focusLead: 7
+  focusRange: 24
+  lowFog: 0.075
+  shaftStrength: 0.0035
+  street: {fileID: 8900000, guid: 08801e65a3958cf4fbd6b0b5b4f6ea9b, type: 3}
+  platform: {fileID: 8900000, guid: 8a5f104d0dbe60d4cb068c7e2432a305, type: 3}
+  landing: {fileID: 8900000, guid: 46a9b08d77b621d49b21696e01abe088, type: 3}
+  reflection: 0.94
+  indirect: {fileID: 11700000, guid: 214ba4906b0b5c645be3afa9a8c334a3, type: 2}
+  indirectWeight: 0.78
+  probeOrigin: {x: -14.7, y: -0.1, z: -30.3}
+  spacing: 0.6

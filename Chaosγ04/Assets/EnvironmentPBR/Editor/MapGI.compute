@@ -1,0 +1,93 @@
+#pragma kernel Integrate
+
+// Geometry grid spans three cells per probe interval plus a perimeter for nearby buildings.
+Texture3D<float4> Surface;
+Texture3D<float4> Glow;
+Texture3D<float4> Previous;
+RWTexture3D<float4> Output;
+int3 Size, Grid, Padding;
+float3 Sun, Power, Sky, Horizon, Ground;
+int Bounce, Slice;
+
+float3 Fill(float3 n)
+{
+    return lerp(Horizon, n.y > 0 ? Sky : Ground, abs(n.y));
+}
+
+// Traverse cell boundaries, using the entry face for diffuse reflection.
+bool Trace(float3 origin, float3 dir, out int3 cell, out float3 normal)
+{
+    cell = int3(floor(origin));
+    float3 stepDir = sign(dir);
+    float3 inv = rcp(max(abs(dir), 1e-6));
+    float3 dist = (0.5 + stepDir * (cell + 0.5 - origin)) * inv;
+    normal = 0;
+    [loop] for(int i=0;i<240;i++)
+    {
+        float3 axis = (dist.x<=dist.y && dist.x<=dist.z) ? float3(1,0,0) :
+                      (dist.y<=dist.z ? float3(0,1,0) : float3(0,0,1));
+        cell += (int3)(axis*stepDir);
+        if (any(cell < 0) || any(cell >= Size)) break;
+        if (Surface.Load(int4(cell,0)).a > .5)
+        {
+            normal = -axis*stepDir;
+            return true;
+        }
+        dist += axis*inv;
+    }
+    return false;
+}
+
+[numthreads(4,2,4)]
+void Integrate(uint3 id:SV_DispatchThreadID)
+{
+    int3 q = int3(id) + int3(0,0,Slice);
+    if(any(q>=Grid)) return;
+    float3 pos = Padding + q*3 + 1.5;
+    float valid = 1 - Surface.Load(int4(int3(pos),0)).a;
+    float4 energy[6];
+    [unroll] for(int k=0;k<6;k++) energy[k]=0;
+    const int rays=128;
+    [loop] for(int i=0;i<rays;i++)
+    {
+        float y = 1 - (i+.5)*2.0/rays;
+        float angle = i*2.39996323;
+        float r = sqrt(1-y*y);
+        float3 dir = float3(r*cos(angle),y,r*sin(angle));
+        int3 hit;
+        float3 n;
+        float3 radiance = Fill(dir);
+        if(Trace(pos,dir,hit,n))
+        {
+            float3 incoming = Fill(n)*.44;
+            if(Bounce>0)
+            {
+                int3 nearQ = (int3)round((hit + n*2 - Padding - 1)/3.0);
+                if(all(nearQ>=0) && all(nearQ<Grid))
+                {
+                    int face = n.x!=0 ? 0 : n.y!=0 ? 2 : 4;
+                    if(dot(n,1.0)<0) face++;
+                    nearQ.x += face*Grid.x;
+                    float4 prev = Previous.Load(int4(nearQ,0));
+                    if(prev.a>.5) incoming = prev.rgb;
+                }
+            }
+            int3 block;
+            float3 unused;
+            float cosine = saturate(dot(n,Sun));
+            if(cosine>0 && !Trace(hit + .5 + n*1.01,Sun,block,unused))
+                incoming += Power * cosine;
+            radiance = Surface.Load(int4(hit,0)).rgb * incoming + Glow.Load(int4(hit,0)).rgb * 3;
+        }
+        [unroll] for(int axis=0;axis<3;axis++)
+            {
+            energy[2*axis] += float4(radiance,1)*max(0,dir[axis]);
+            energy[2*axis+1] += float4(radiance,1)*max(0,-dir[axis]);
+        }
+    }
+    [unroll] for(int face=0;face<6;face++)
+    {
+        float4 e=energy[face];
+        Output[q + int3(face*Grid.x,0,0)] = float4(e.rgb/e.w,1)*valid;
+    }
+}

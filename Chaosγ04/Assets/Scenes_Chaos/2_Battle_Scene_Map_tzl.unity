@@ -26585,6 +26585,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuideUIManger
   guideManager: {fileID: 299534012}
+  playerMoveController: {fileID: 0}
   guideUIBindings:
   - bindingName: "\u79FB\u52A8\u63D0\u793A"
     guideBehaviorNumber: 1
@@ -26596,6 +26597,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1302027971}
       showPhase: 1
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 1
       hidePhases: 
       isPureText: 1
@@ -26648,6 +26650,7 @@ MonoBehaviour:
       uiTarget: {fileID: 0}
       showPhase: 7
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -26658,6 +26661,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1445034750}
       showPhase: 7
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 08000000
       isPureText: 0
@@ -26674,6 +26678,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1800274239}
       showPhase: 8
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 09000000
       isPureText: 0
@@ -26695,6 +26700,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1194910161}
       showPhase: 1
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -26705,6 +26711,7 @@ MonoBehaviour:
       uiTarget: {fileID: 308482639}
       showPhase: 1
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 1
       hidePhases: 
       isPureText: 1
@@ -26744,6 +26751,7 @@ MonoBehaviour:
       uiTarget: {fileID: 274681764}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 06000000
       isPureText: 0
@@ -26765,6 +26773,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1148113783}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 06000000
       isPureText: 0
@@ -26775,6 +26784,7 @@ MonoBehaviour:
       uiTarget: {fileID: 602101728}
       showPhase: 11
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 1
@@ -26802,6 +26812,7 @@ MonoBehaviour:
       uiTarget: {fileID: 4153771841119836109}
       showPhase: 2
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -26812,6 +26823,7 @@ MonoBehaviour:
       uiTarget: {fileID: 602101728}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 0b000000
       isPureText: 1
@@ -26833,6 +26845,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1017426484}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 06000000
       isPureText: 0
@@ -26854,6 +26867,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1017426484}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 1
       hidePhases: 0b000000
       isPureText: 1
@@ -26881,6 +26895,7 @@ MonoBehaviour:
       uiTarget: {fileID: 1017426484}
       showPhase: 2
       dontHide: 0
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 1
       hidePhases: 0b000000
       isPureText: 1
@@ -26897,6 +26912,7 @@ MonoBehaviour:
       uiTarget: {fileID: 7994595519215724665}
       showPhase: 2
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -26907,6 +26923,7 @@ MonoBehaviour:
       uiTarget: {fileID: 5535116942360324808}
       showPhase: 2
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -26917,6 +26934,7 @@ MonoBehaviour:
       uiTarget: {fileID: 7247854733881252485}
       showPhase: 2
       dontHide: 1
+      hideWhileSelectingFacing: 0
       hideOnAnyPointerClick: 0
       hidePhases: 
       isPureText: 0
@@ -47205,11 +47223,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 523854802}
   m_CullTransparentMesh: 1
---- !u!1 &524013913 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-  m_PrefabInstance: {fileID: 1508348505}
-  m_PrefabAsset: {fileID: 0}
 --- !u!21 &527924395
 Material:
   serializedVersion: 8
@@ -127191,109 +127204,6 @@ MonoBehaviour:
   - {fileID: 843891707}
   - {fileID: 1658823425}
   - {fileID: 1743771152}
---- !u!1001 &1508348505
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 15
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 10
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 15
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: -90
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_Name
-      value: Map03_3
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1508348507}
-  m_SourcePrefab: {fileID: 100100000, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
---- !u!1 &1508348506 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 8164078558771037576, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
-  m_PrefabInstance: {fileID: 1508348505}
-  m_PrefabAsset: {fileID: 0}
---- !u!64 &1508348507
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1508348506}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2432090755550338912, guid: 995ea2a9fc6bc704183eb69b7d490d45, type: 3}
 --- !u!1 &1509151905
 GameObject:
   m_ObjectHideFlags: 0
@@ -160657,7 +160567,6 @@ GameObject:
   - component: {fileID: 1860863964}
   - component: {fileID: 1860863963}
   - component: {fileID: 1860863965}
-  - component: {fileID: 1860863966}
   m_Layer: 0
   m_Name: Adventurer
   m_TagString: Player
@@ -160852,21 +160761,31 @@ MonoBehaviour:
   clickLayerMask:
     serializedVersion: 2
     m_Bits: 0
---- !u!114 &1860863966
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1860863961}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 801552004f6ccc64990f3b9abd865c85, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerOrientationDamageController
-  gridManager: {fileID: 1996419300}
-  playerMoveController: {fileID: 1860863964}
-  damageReduction: 0.2
+  switchMarginDegrees: 6
+  idleStyle:
+    color: {r: 0.3, g: 0.88, b: 0.46, a: 0.8}
+    size: 1
+    offset: 0
+    intensity: 1
+    period: 0.8
+  selectedStyle:
+    color: {r: 0.55, g: 1, b: 0.52, a: 1}
+    size: 1.15
+    offset: 0.08
+    intensity: 1.6
+    period: 0.55
+  dimmedStyle:
+    color: {r: 0.3, g: 0.88, b: 0.46, a: 0.3}
+    size: 0.95
+    offset: 0
+    intensity: 0.35
+    period: 1.2
+  transitionDuration: 0.1
+  flowColor: {r: 1, g: 1, b: 1, a: 1}
+  flowWidth: 0.22
+  flowDuration: 0
+  outlineColor: {r: 0.025, g: 0.09, b: 0.12, a: 0.95}
+  outlineWidth: 1.5
 --- !u!114 &1860863968
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -173619,7 +173538,7 @@ MonoBehaviour:
   cellGap: 0.1
   cellPrefab: {fileID: 4650372740735073039, guid: e2273d1c04b83c540b95d1d6c463f6fb, type: 3}
   cellOffset: {x: 0.007, y: 0.01, z: 0.007}
-  mapObject: {fileID: 524013913}
+  mapObject: {fileID: 0}
   terrainFitOffset: 0.02
   enableTerrainFit: 1
   maxSurfaceLayers: 10
@@ -212414,6 +212333,5 @@ SceneRoots:
   - {fileID: 1426857245}
   - {fileID: 1674030726}
   - {fileID: 162565955}
-  - {fileID: 1508348505}
   - {fileID: 2070374170}
   - {fileID: 1380407428}

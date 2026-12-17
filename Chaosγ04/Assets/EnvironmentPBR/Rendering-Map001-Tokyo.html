@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>一束光到一个像素 · Tokyo Platform 与 Map001</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f1;color:#1c3137;font:16px/1.85 "Microsoft YaHei",sans-serif}main,header>div,nav{max-width:1100px;margin:auto;padding:0 4%}header{background:#102d36;color:#fff;padding:54px 0 44px}header p{color:#d3e5e4;max-width:755px}h1{font-size:clamp(34px,6vw,63px);letter-spacing:.04em;margin:14px 0;line-height:1.25}h2{font-size:clamp(22px,3vw,31px);line-height:1.4;margin:10px 0 22px}h3{margin:22px 0 6px;line-height:1.45}p{margin:9px 0 17px}small,label{font-size:14px}em{font:700 13px/1.5 Arial;letter-spacing:.14em;color:#147975}header em{color:#f5c389}nav{display:flex;gap:16px;flex-wrap:wrap;padding-block:18px}a{color:#086a70;text-underline-offset:4px;overflow-wrap:anywhere}section{padding:38px 0;border-top:1px solid #ccd7d7}article,aside{padding:20px 23px;background:white;border-radius:8px}article h3:first-child{margin-top:0}article p:last-child{margin-bottom:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.t{border-top:4px solid #c47b2b}.m{border-top:4px solid #168884}aside{background:#e0eeeb;margin:20px 0}code{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere}summary{cursor:pointer;color:#016962;font-weight:bold}details{padding:13px 0;border-bottom:1px solid #d4dddd}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:12px;vertical-align:top;border-bottom:1px solid #ced8d7}th{color:white;background:#21434b}td:first-child{font-weight:bold;width:17%}.scroll{overflow:auto}.scroll table{min-width:680px}.pipe{list-style:none;padding:0;margin:0}.pipe li{background:#f3f5f4;padding:12px 15px;border-radius:5px}.pipe li+li:before{display:block;content:"↓";margin:-14px 0 6px;color:#617b7e}.pipe li+li{margin-top:9px}.pipe b{display:block}svg{width:100%;display:block;border-radius:6px}input{accent-color:#167d7b;vertical-align:middle}label{margin-right:14px;display:inline-block}footer{padding:24px 0 50px;font-size:14px}button{background:#174951;color:white;border:none;border-radius:4px;padding:7px 16px;cursor:pointer}@media(max-width:760px){.grid{grid-template-columns:1fr}article{padding:15px}}@media print{body{font-size:10pt}nav,button{display:none}header{padding:8px}header,header p,th{color:#142c35}section{padding:14px 0}tr,article,aside,svg{break-inside:avoid}h2,h3{break-after:avoid}.scroll{overflow:visible}.scroll table{min-width:0}a{color:inherit}}
+</style>
+<header id="top"><div><em>RENDERING STUDY　/　01　　 TOKYO PLATFORM × MAP001</em><h1>一束光到一个像素</h1><h2>从站台的夕阳，到战斗地图的白色扶手</h2><p>同一根扶手，为什么顶面亮、侧面蓝，下面的地面还有一道渐渐变软的影子？把这三个位置分开观察，就可以从一幅图读出材质、光照、可见性和相机各自在做什么。</p></div></header>
+<nav><a href="#idea">共同原理</a><a href="#frame">双管线图</a><a href="#light">表面与光</a><a href="#depth">纵深实验</a><a href="#film">镜头与输出</a><a href="#trace">像素追踪</a><a href="#read">源码路线</a></nav>
+<main>
+<section id="idea"><em>01　/　MODEL</em><h2>先把画面拆成三个问题</h2>
+<p><b>看见了什么？</b> 模型提供形状和尺度，相机决定它们投到哪里。GPU 把三角形覆盖到屏幕像素上，这一步叫光栅化。深度测试让前面的不透明表面挡住后面的表面。到这里能知道某个像素属于扶手，却还不知道它有多亮。</p>
+<p><b>这个表面朝眼睛送来了多少光？</b> 光照提供从不同方向到来的光。遮挡决定哪些光能到达。材质描述表面如何把这些光反射到观察方向。PBR 指基于物理的着色方法。这一层要同时知道材质、入射光、表面朝向和观察方向。</p>
+<p><b>这些光怎样变成屏幕颜色？</b> 光在空气中传播时会衰减，其他方向来的光也会被散射到视线中。相机再处理曝光、高亮范围、眩光和边缘。最后还要考虑游戏界面覆盖了哪些位置。</p>
+<aside><b>用三行式子记住它们的关系</b><p>表面出射光 ≈ 自发光 ＋ 直接漫反射 ＋ 直接镜面反射 ＋ 间接漫反射 ＋ 间接镜面反射<br>到达相机的光 ≈ 表面出射光 × 空气透射率 ＋ 沿视线进入的散射光<br>显示像素 ≈ 经过镜头处理与显示转换的场景，再与界面合成</p><small>这是理解能量来源的简化模型。两套实时实现都包含艺术调色、局部补偿和近似计算。后处理还会读取相邻像素或历史帧，因此单个像素并不独立。</small></aside>
+<h3>为什么材质、光照和阴影不能简单排成先后三步？</h3>
+<p>想象一面白墙。材质给出反射比例，太阳提供能量，阴影给出太阳可见比例。三者共同决定这面墙的直接光。反射探针与间接光网格则从旁边提供两种不同的数据。它们大多在同一次表面着色中汇合。下面把<b>数据什么时候准备</b>与<b>一帧按什么顺序执行</b>分开画。</p></section>
+<section id="frame"><em>02　/　FRAME GRAPH</em><h2>两套框架，一帧各自怎么走</h2>
+<div class="grid"><article class="t"><h3>Tokyo Platform · 站台</h3><p>Three.js / WebGPU / TSL 节点材质<br>第一人称透视，重点观察 2026 年站台。</p>
+<b>离线与载入阶段</b><p>站台模型和表面纹理 → 合批、图集、空间分区。离线计算两时代的反弹光数据。载入时分别设置天空和太阳，生成固定阴影图，捕获已受光的站台并预过滤成反射环境。</p>
+<ol class="pipe"><li><b>① 透视相机选出可见站台</b>近大远小。按视野选择场景分区，更新列车和粒子等动态内容。</li>
+<li><b>② 绘制场景 → HDR 颜色与深度</b>节点材质汇合太阳、PCF 阴影、探针漫反射、环境镜面反射与自发光。受雾材质使用场景指数平方雾。</li>
+<li><b>③ 深度线性化 → 多个效果共享</b>将深度换成视空间距离信息。半宽半高计算 AO。2126 分支还处理水面反射与折射。</li>
+<li><b>④ 独立生成体积光缓冲</b>用相机深度限制射线，沿途查询太阳阴影图。结果暂存，留给最终镜头。</li>
+<li><b>⑤ 时间抗锯齿 → 五层辉光</b>单一时代时对场景颜色做时域重建。用处理后的 HDR 图逐级降采样，提取亮区扩散。</li>
+<li><b>⑥ Film 镜头合成 → 输出</b>合入运动效果、接触暗部、辉光、光束与太阳光学效果，再做暗角、曝光、高光压缩、色彩与颗粒。跨时代时还有两幅画面的过渡合成。</li></ol></article>
+<article class="m"><h3>Map001 · 战斗街道</h3><p>Unity URP / Forward+ / HLSL<br>正交俯视，重点观察 PC 主相机和环境材质。</p>
+<b>离线与场景阶段</b><p>已有模型与贴图 → 49 份环境材质。三个时段各有天空、间接光网格和街道、高台、楼梯口三处反射。光照控制器把选定时段写入太阳、环境、探针和全局参数。</p>
+<ol class="pipe"><li><b>① 正交相机与专用 Renderer</b>平行视线。主相机临时选择 Map001Renderer。Forward+ 按空间区域筛选相关光源等数据。</li>
+<li><b>② 阴影与相机深度准备</b>从太阳方向绘制级联阴影。相机预通道提供深度等信息，供 SSAO 和空气通道读取。</li>
+<li><b>③ 先算空气散射与屏幕遮蔽</b>在不透明颜色绘制前准备空气缓冲和 SSAO。两者是独立输入，此处不要求彼此先后。</li>
+<li><b>④ 环境表面着色 → 场景颜色</b>贴图与材质分区 → 写入间接光和补光 → URP PBR 汇合直射、阴影、遮蔽、反射 → 环境专属调色及空气合成。</li>
+<li><b>⑤ 其他物体与相机后期</b>角色按各自 Shader 着色。透明内容按管线阶段绘制。相机使用 Bloom、ACES、暗角等及 FXAA。</li>
+<li><b>⑥ 战斗界面与最终观感</b>任务、血条、手牌和遮罩引入独立的图形层次。屏幕上的亮度还取决于 UI 在该处的覆盖。</li></ol></article></div>
+<aside><b>读图要点</b>　左侧让镜头在最后取用光束，右侧让环境 Shader 在绘制表面时取用空气。一个未接入 MapAtmosphere 的角色即使和扶手处于相同深度，也不会自动得到扶手那套空气调色。右侧概括的是功能依赖，具体 GPU 通道还会随 URP 配置、相机栈和渲染图调度变化。</aside>
+<p><small>主线依据　<a href="https://github.com/norio/tokyo-platform/blob/main/src/main.ts">Tokyo main.ts</a> · <a href="https://github.com/norio/tokyo-platform/blob/main/src/optics.ts#L522-L605">renderWorld</a> · <a href="../Assets/EnvironmentPBR/Lighting/Map001Renderer.asset">Map001Renderer</a> · <a href="../Assets/EnvironmentPBR/Shaders/EnvironmentForward.hlsl">EnvironmentForward</a></small></p></section>
+<section id="light"><em>03　/　LIGHT TRANSPORT</em><h2>光从哪里来，又被表面送往哪里？</h2>
+<p>把高台顶面划成两个区域。一半照到太阳，另一半藏在雨棚下。沿着分界线观察，材质相同，光源的可见程度发生变化。接着把视线移到旁边的金属边条，光源几乎相同，表面的反射方式发生变化。前者适合研究阴影，后者适合研究材质。</p>
+<h3>第一层　材质定义光的分配</h3>
+<p>BRDF（双向反射分布函数）描述从一个方向打来的光会向各个方向反射多少。漫反射使物体从许多角度都显出底色，镜面反射随观察角度明显改变。粗糙度刻画微小表面朝向的分散程度，越粗糙，反射越宽、影像越模糊。金属度决定在非金属和金属两种响应之间如何分配能量。金属通常以带颜色的镜面反射为主。石材也会反光，掠射角下还会因菲涅耳效应显得更亮。</p>
+<p>法线贴图改变着色时使用的局部朝向，让平面出现细小起伏。它通常不改变轮廓或真实投影。保护漆额外模拟一层表面反射。由此可以解释 Map001 的扶手为何能保留石材的大块浅色，同时带有细亮边。当前材质用少量金属混合和抛光层做美术近似，未模拟大理石内部的次表面散射。</p>
+<div class="grid"><article class="t"><h3>Tokyo 的材质层</h3><p>StationNodeMaterial 扩展标准节点材质，接收基础色、金属度、粗糙度和法线等。某些表面在贴图 Alpha 中打包粗糙度。StationLightingModel 扩展物理光照，接管探针光、列车遮挡和特殊时代响应。材质继承与光照模型分工明确。</p></article><article class="m"><h3>Map001 的材质层</h3><p>EnvironmentInput 读取贴图。EnvironmentForward 把结果写入 URP 的 SurfaceData 和 InputData，最后调用 UniversalFragmentPBR。普通、精密分区、独立抛光是不同表面路径。Fade 变体在遮挡时抖动裁剪部分像素，用于让玩家可见，与镜头失焦分属不同机制。</p></article></div>
+<h3>第二层　直射光为什么要乘上可见性？</h3>
+<p><b>一盏太阳的直接贡献 ≈ 入射光 × max(法线与光方向的点积, 0) × 材质反射响应 × 太阳可见程度。</b> 顶面朝向太阳，能接到更大的能量。背面即使没有其他遮挡，也可能没有直接光。朝阳面被棚顶挡住时，则是最后一项变小。</p>
+<p>阴影图是从光源看见的最近表面深度。把地面点投到这张图上，若光线先遇到棚顶，就说明地面点被遮挡。相机深度回答“眼睛先看到谁”，阴影图回答“太阳先照到谁”。后面的体积光会同时用到这两张图。</p>
+<div class="grid"><article class="t"><h3>固定站台 · PCF</h3><p>东京用低角度暖阳和对齐的天空。静态站台在初始化阶段生成方向光深度图，桌面上限 8192 × 4096，移动端和设备限制可使它更小。PCF 在周围做多次深度比较，取平均可见程度。移动列车没有写进固定图，另用太阳射线与车体占据范围近似求遮挡。</p></article><article class="m"><h3>战斗街道 · PCSS</h3><p>主相机使用四级级联，把有限的阴影纹素分配给不同距离。符合条件的环境着色路径先搜索遮挡物，再根据遮挡物和接收面的距离改变过滤半径，近处收紧、远处放宽。这解释了为什么同一根柱子的脚边清楚，影子末端柔和。条件不满足时走 URP 过滤。</p></article></div>
+<h3>第三层　阴影里的光从哪里来？</h3>
+<p>棚顶挡住太阳，周围亮墙、天空和地面仍把光送到棚下。逐像素追踪无数条反弹路径代价很高。两个项目都把一部分结果提前存在空间网格里，运行时依据表面位置在相邻格点间插值，再根据法线方向合成亮度。一个格点记录 ±X、±Y、±Z 六个方向的漫反射照明，因此同一位置向上和向下的表面能得到不同颜色。</p>
+<div class="scroll"><table><tr><th>数据</th><th>Tokyo Platform</th><th>Map001</th><th>保留的信息</th></tr>
+<tr><td>漫反射间接光 GI</td><td>站台网格 32 × 12 × 224，间距 0.5 米。离线向多个方向发射采样射线，积累反弹并打包六向结果。</td><td>64 × 14 × 88，间距 0.6 米。计算着色器生成三时段网格，与 URP 原间接光混合，再加入朝向相关的美术补光。</td><td>某位置、某朝向收到的大范围光能。适合棚下亮度和墙面串色。</td></tr>
+<tr><td>镜面环境反射</td><td>每个世界载入时从站内捕获六面环境，PMREM 按粗糙度预过滤。此处保留镜面辐亮度，漫反射交给网格。</td><td>每时段三个局部 HDR 反射探针，以盒投影近似校正室内视差，按区域与材质粗糙度读取。</td><td>沿反射方向看到的环境图像。适合玻璃、抛光石材、金属。静态捕获无法及时反映移动物体。</td></tr>
+<tr><td>局部环境遮蔽 AO</td><td>由线性深度计算 18 次采样的半分辨率遮蔽。2026 镜头合成对近处较暗像素施加接触暗化，亮区减弱。</td><td>专用 Renderer 在不透明着色前提供 SSAO，URP 着色时使用，也可影响部分直接光。</td><td>屏幕可见邻域对环境的遮蔽近似。能压住墙脚缝隙，缺乏屏幕外信息，无法生成墙面反弹色。</td></tr></table></div>
+<aside><b>两个“六”要分清</b>　六向 GI 每个方向记录一份宽范围光照统计。立方体贴图的六面各是一张有空间细节的图像。前者足以区别朝上和朝下的光色，后者才能让人从金属上认出窗框。</aside>
+<p><small>依据　<a href="https://github.com/norio/tokyo-platform/blob/main/src/materials.ts">materials.ts</a> · <a href="https://github.com/norio/tokyo-platform/blob/main/src/illumination.ts">illumination.ts</a> · <a href="https://github.com/norio/tokyo-platform/blob/main/src/daylight.ts">daylight.ts</a> · <a href="https://github.com/norio/tokyo-platform/blob/main/scripts/bake.ts">bake.ts</a> · <a href="../Assets/EnvironmentPBR/Shaders/MapSoftShadows.hlsl">MapSoftShadows</a> · <a href="../Assets/EnvironmentPBR/Shaders/MapIndirect.hlsl">MapIndirect</a></small></p></section>
+<section id="depth"><em>04　/　DEPTH LAB</em><h2>为什么东京站台的尽头显得那么远？</h2>
+<p>先沿视频里的黄线、屋檐和架空线看向消失点。重复立柱逐渐缩小，近处售货机挡住后方建筑。即使把所有雾去掉，几何关系已经给出了距离。再看地平线附近，远楼的暗面越来越接近天空颜色。最后看太阳附近，受光的空气又给局部加了一层暖亮度。</p>
+<article><h3>分层实验　同一排站台立柱</h3>
+<svg id="demo" viewBox="0 0 900 350" role="img" aria-label="可切换投影方式、距离雾、投影和光束的简化站台示意图"></svg>
+<label><input type="checkbox" checked id="pers">透视缩短</label><label><input type="checkbox" checked id="fog">距离雾</label><label><input type="checkbox" checked id="shad">地面投影</label><label><input type="checkbox" checked id="beam">受光空气</label><button id="reset">恢复</button>
+<p id="state" aria-live="polite"></p><small>原创二维教学示意。采用几何缩放、颜色插值和光带近似各层。关闭透视后用平行投影示意等大重复物。这里没有运行两个项目的 Shader，也不能用图中亮度反推工程参数。</small></article>
+<h3>距离雾和体积光分别改变什么？</h3>
+<p><b>距离雾改变物体与背景的对比。</b> 设远楼线性亮度为 0.2，天空为 0.8，保留原物体 60% 的亮度信息，则混合结果为 0.2 × 0.6 ＋ 0.8 × 0.4 ＝ 0.44。原先楼与天空相差 0.6，现在相差 0.36。楼的轮廓仍可清晰，颜色已退到远处。这个过程可以完全不做图像模糊。</p>
+<p><b>体积光进一步询问，视线穿过的空气有多少被太阳照到？</b> 相机深度限定射线到达最近表面就停。沿途取多个点，将每个点投进太阳阴影图。穿过棚顶阴影的样本贡献小，穿过缝隙阳光的样本贡献大。沿路径累加并考虑观察方向与光的夹角，就能让相同深度的两个像素出现不同的光束亮度。</p>
+<div class="grid"><article class="t"><h3>Tokyo · 距离与朝向同时变化</h3><p>2026 平时使用 FogExp2，基础密度 0.0076。另在宽高各四分之一的缓冲上，沿透视视线最多走 39 米、采样 32 次。越朝向太阳，散射权重越大。最终按深度引导放大合成，减少屋檐边缘漏光。远楼即使超出光束积分范围，仍能因距离雾继续变淡。</p></article>
+<article class="m"><h3>Map001 · 利用高度与遮挡</h3><p>正交像素的射线起点不同、方向平行。与太阳夹角在全屏基本相同，沿用朝向太阳的强梯度无法复现站台构图。Map001 以战斗街面深度为参照，结合距离与街面以下的高度雾，用半宽半高、当前 32 步、最长 32 米的积分补入受光空气。空间变化更多来自遮挡、行进距离和高度。</p></article></div>
+<aside><b>可以迁移的原理</b>　把前景扶手、中景战斗地面和后景高台分开设计。让前景提供遮挡，中景保留角色轮廓和接触阴影，后景降低局部对比。整体增加雾浓度会同时损失网格、台阶与角色附近的可读性。视频中强烈的消失点仍属于透视投影。</aside>
+<p><small>依据　<a href="https://github.com/norio/tokyo-platform/blob/main/src/optics.ts#L215-L232">Tokyo 体积光积分</a> · <a href="../Assets/EnvironmentPBR/Atmosphere/MapAtmosphereFeature.cs">MapAtmosphereFeature</a> · <a href="../Assets/EnvironmentPBR/Atmosphere/SunScattering.shader">SunScattering</a> · <a href="../Assets/EnvironmentPBR/Shaders/MapAtmosphere.hlsl">MapAtmosphere</a></small></p></section>
+<section id="film"><em>05　/　CAMERA</em><h2>场景算完光，为什么还需要镜头？</h2>
+<p>在线性空间中，两份强度为 1 的光可以相加得到 2。HDR 缓冲允许继续保存这些超过普通显示范围的值。若提前截到 1，白墙和发光招牌会变成同一块白色，后面很难再区分。曝光决定把哪一段亮度放进可读范围，色调映射把宽广的亮度压进显示设备的范围，Bloom 则让亮区向邻域扩散。</p>
+<div class="scroll"><table><tr><th>问题</th><th>Tokyo Platform</th><th>Map001</th></tr>
+<tr><td>细线为什么稳定？</td><td>单时代用亚像素抖动和历史重投影，把上一帧对应位置的颜色带回来。列车单独估算运动，限制历史颜色，减少拖影。跨时代合成时跳过这条历史累积路径。</td><td>主相机保存为 FXAA，依据当前图像的边缘做平滑。它不积累历史，远处细网格在运动中仍可能闪烁。</td></tr>
+<tr><td>亮而不白怎么做？</td><td>五层亮区降采样供镜头叠加，再经自定义高亮压缩曲线、饱和度和暗部色彩处理。镜头还包含运动模糊、色差、太阳效果、暗角与颗粒。</td><td>环境着色先分离自发光，对普通受光部分做曝光、冷暖分级与强反射压缩，再加回自发光。相机 Volume 使用 Bloom、白平衡、ACES 和暗角。场景曝光和界面透明度各有作用范围。</td></tr>
+<tr><td>特殊场景怎样接入？</td><td>2126 的积水有屏幕空间反射与平面反射分支，配合折射、吸收及波动。时代过渡把两套世界当前的输出再组合。这些成本不属于普通 2026 站台每帧的全部工作。</td><td>前景消隐、角色独立 Shader、战斗描边、反击遮罩和 UI 相机服务于战斗信息。它们会改变最终可见性和对比度，不改变太阳发出的能量。</td></tr></table></div>
+<h3>理解两者的性能取舍</h3><p>Tokyo 的固定太阳允许复用阴影，代价是列车要额外处理。两者都用预计算探针换取实时的间接光查询，代价是静态数据跟不上所有动态变化。低分辨率空气缓冲节省采样成本，代价是放大时容易越过轮廓。深度引导过滤就是在修补这种误差。仅凭采样数无法比较两个项目的实际帧率。</p>
+<p><small>依据　<a href="https://github.com/norio/tokyo-platform/blob/main/src/optics.ts#L265-L519">时间重建与 film</a> · <a href="https://github.com/norio/tokyo-platform/blob/main/src/water.ts">水面分支</a> · <a href="../Assets/EnvironmentPBR/Lighting/Map001Post.asset">Map001Post</a> · <a href="../Assets/Scenes_Chaos/2_Battle_Scene_Map001.unity">Map001 相机与场景引用</a></small></p></section>
+<section id="trace"><em>06　/　CASE STUDY</em><h2>回到扶手，追踪三个相邻像素</h2>
+<div class="scroll"><table><tr><th>像素</th><th>光路</th><th>能验证的推断</th></tr>
+<tr><td>A　扶手顶部亮线</td><td>朝上的法线接收直射光和天空光。掠射角、保护漆与局部反射决定亮带，镜头压缩最亮部分。</td><td>若改变观察方向时亮线随之移动，优先考虑镜面项。正交相机平移不会改变观察方向，应比较旋转前后。</td></tr>
+<tr><td>B　扶手侧面浅蓝</td><td>与 A 可以共用同一材质。法线不同，直接照度和六向探针取样不同。侧面可能反映周围冷色环境。</td><td>若基础色预览中上下表面接近，最终图差异明显，就有理由继续检查法线、间接光、反射和冷暖分级。</td></tr>
+<tr><td>C　扶手下方地面</td><td>相机看到地面，太阳却先看到扶手。太阳直射被压低，间接光仍存在。PCSS 影响投影边缘，AO 更集中在局部夹角。</td><td>影子内部太暗、边缘太硬、墙脚漂浮是三个不同问题，分别先看剩余光能、半影宽度、局部遮蔽。</td></tr></table></div>
+<h3>换到东京，自己做一次推理</h3>
+<details><summary>为什么售货机面板很亮，旁边地面却没有同样强的光？</summary><p>自发光直接增加面板朝相机的辐亮度，Bloom 让它向屏幕邻域扩散。地面要真正收到它的光，还需要烘焙传输或额外照明计算。反射捕获里能看见灯牌，也不能单独证明它照亮了地面。</p></details>
+<details><summary>把太阳阴影图拿掉，可能同时失去哪两种线索？</summary><p>表面失去太阳遮挡造成的投影。空气积分也失去判断棚内外日照差异的依据，光束的形状会发生变化。由视深驱动的距离雾仍能存在。</p></details>
+<details><summary>只有一张截图，能证明使用了 PCSS、GI 或体积雾吗？</summary><p>不能。贴图、手绘明暗、简单雾和后期也能产生近似外观。截图帮助提出假设，源码确定项目提供的计算路径，帧捕获与单变量对照才能确认某一帧实际走了哪条路径及其贡献。</p></details></section>
+<section id="read"><em>07　/　SOURCE MAP</em><h2>带着问题读源码</h2><p>每次读一个环节，找出它读入什么、产生什么、谁接着使用。第一遍先追数据，不必逐行读完光照数学。</p>
+<div class="scroll"><table><tr><th>追踪顺序</th><th>Tokyo Platform</th><th>Map001</th></tr>
+<tr><td>1　谁组织一帧</td><td><a href="https://github.com/norio/tokyo-platform/blob/main/src/main.ts">main.ts</a> → <a href="https://github.com/norio/tokyo-platform/blob/main/src/optics.ts#L522-L605">renderWorld</a>。跟踪 frame、linearZ、rays 和 radiance。</td><td><a href="../Assets/EnvironmentPBR/Lighting/Scripts/MapShadowQuality.cs">MapShadowQuality</a> → 专用 Renderer → <a href="../Assets/EnvironmentPBR/Atmosphere/MapAtmosphereFeature.cs">RenderGraph 空气通道</a>。URP 自身负责调度。</td></tr>
+<tr><td>2　数据怎样到表面</td><td><a href="https://github.com/norio/tokyo-platform/blob/main/src/materials.ts">StationNodeMaterial 与 StationLightingModel</a>。找 direct、indirectSpecular 和 finish。</td><td><a href="../Assets/EnvironmentPBR/Shaders/EnvironmentInput.hlsl">EnvironmentInput</a> → <a href="../Assets/EnvironmentPBR/Shaders/EnvironmentForward.hlsl">EnvironmentForward</a>。从 UniversalFragmentPBR 向前追材质与 GI，向后追空气。</td></tr>
+<tr><td>3　哪些数据跨帧复用</td><td><a href="https://github.com/norio/tokyo-platform/blob/main/scripts/bake.ts">离线网格</a> 与 <a href="https://github.com/norio/tokyo-platform/blob/main/src/illumination.ts">加载期捕获</a>。分别寻找六向打包及 PMREM。</td><td><a href="../Assets/EnvironmentPBR/Editor/MapGI.compute">MapGI.compute</a> → <a href="../Assets/EnvironmentPBR/Lighting/Scripts/EnvironmentLightingController.cs">时段控制器</a> → <a href="../Assets/EnvironmentPBR/Shaders/MapIndirect.hlsl">着色时采样</a>。</td></tr>
+<tr><td>4　最后改变了什么</td><td><a href="https://github.com/norio/tokyo-platform/blob/main/src/optics.ts#L453-L515">film</a>。追踪光束在哪一行与像素相加。</td><td><a href="../Assets/EnvironmentPBR/Shaders/MapAtmosphere.hlsl">LayeredAir</a> → <a href="../Assets/EnvironmentPBR/Lighting/Map001Post.asset">Volume</a>。区分单个材质颜色与整幅场景颜色。</td></tr></table></div></section>
+<footer>研读范围　2026-12-16 工程快照及本地留存的 <a href="https://github.com/norio/tokyo-platform">Tokyo Platform 公开源码</a>。外链指向 main 分支，后续行号可能变化，无法确认视频录制所用提交。文中区分源码路径与视觉推断，未做两项目同帧 GPU 捕获。工程链接以本文件位于 Docs 目录为基准。<p><a href="#top">↑ 回到开头</a></p></footer></main>
+<script>
+const by=id=>document.getElementById(id), opts=['pers','fog','shad','beam'].map(by);
+function draw(){
+const [p,f,s,b]=opts.map(o=>o.checked);
+let g='<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#92afbd"/><stop offset="1" stop-color="#ffe7bc"/></linearGradient></defs><rect width="900" height="350" fill="url(#sky)"/><circle cx="779" cy="74" r="26" fill="#fff8d5"/>';
+const poly=(v,c,o=1)=>g+='<polygon points="'+v+'" fill="'+c+'" opacity="'+o+'"/>',rect=(x,y,w,h,c,o=1)=>g+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'" opacity="'+o+'"/>';
+for(let i=0;i<24;i++){let y=95+(i*47%83);rect(i*39,y,35,250,'#536575');rect(i*39,y,35,250,'#ffe7c2',f ? .73 : 0)}
+poly('0,350 0,190 900,190 900,350','#ad9374');
+let points=[];
+for(let i=0;i<10;i++){let k=p?1/(1+i*.68):.68,x=p?624-523*k:65+i*86,y=p?176+152*k:315-i*10;points.push([x,y,k])}
+let [x,y,k]=points[9],[a,h,d]=points[0];
+poly([a+200*d,h,x+200*k,y,x+236*k,y,a+236*d,h],'#ffd661');
+poly([0,0,a+230*d,h-360*d,x+230*k,y-360*k,x,y-296*k,0,h-296*d],'#293a43');
+for(let i=9;i>=0;i--){let [u,v,q]=points[i],w=q*39,H=q*292;
+if(s)poly([u,v,u+w,v,u+w-180*q,v+43*q,u-180*q,v+43*q],'#443f42',.72);
+rect(u,v-H,w,H,'#32424a');rect(u+w*.76,v-H,w*.24,H,'#edc089');rect(u-8*q,v-H,149*q,14*q,'#40515a');
+if(f)rect(u-8*q,v-H,47*q,H,'#ffe5be',.78*i/9)}
+if(f)g+='<defs><radialGradient id="haze"><stop stop-color="#ffe8c7" stop-opacity=".72"/><stop offset="1" stop-color="#ffe8c7" stop-opacity="0"/></radialGradient></defs><ellipse cx="'+x+'" cy="'+y+'" rx="345" ry="179" fill="url(#haze)"/>';
+if(b)for(let i=0;i<3;i++)poly([650+i*98,0,720+i*98,0,270+i*98,350,135+i*98,350],'#fff4bf',.19);
+by('demo').innerHTML=g;by('state').textContent=[p?'立柱越远越小':'立柱保持等高',f?'远柱向天空色靠拢':'远柱仍有深色轮廓',s?'投影标出落脚点':'地面失去投影参照',b?'斜向亮带穿过不同深度':'空气中没有斜向亮带'].join('，')+'。'}
+opts.forEach(o=>o.onchange=draw);by('reset').onclick=()=>{opts.forEach(o=>o.checked=true);draw()};draw()
+</script></html>

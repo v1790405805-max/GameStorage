@@ -997,8 +997,8 @@ MonoBehaviour:
   CardOutlineBasic: {fileID: 3284528464729823877}
   outlineFadeDuration: 0.4
   drawOutlineFadeDuration: 5
-  TarggerColorGlow: {r: 3.9999998, g: 2.3333333, b: 0, a: 0.2}
-  TarggerColorBasic: {r: 3.9999998, g: 2.3333333, b: 0, a: 0.5019608}
+  TarggerColorGlow: {r: 3.9999998, g: 2.3333333, b: 0, a: 0.29803923}
+  TarggerColorBasic: {r: 3.9999995, g: 1.5390089, b: 0, a: 0.6}
   counterCardScaleMultiplier: 1.08
   offsetY: 60
   shiftedScaleMultiplier: 1.2
@@ -1061,7 +1061,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 2100000, guid: e627a8ebe8806584d95a63704263dbb4, type: 2}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.4}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.8}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1777,7 +1777,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 2100000, guid: fd71702afb1d06649a9926b470f00807, type: 2}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.2}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.5019608}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

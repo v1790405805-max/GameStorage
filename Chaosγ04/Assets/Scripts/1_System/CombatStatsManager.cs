@@ -150,7 +150,6 @@ public class TurnStartSnapshotData
 /// 负责所有"只在战斗场景有意义"的数据，包括实时战斗属性、怪物位置、手牌快照及中途存档恢复。
 ///
 /// 【职责边界】本类只负责数值的记录与增减计算（护甲/生命/能量/行动点等）。
-/// 伤害减免等战斗规则由调用方（如 PlayerOrientationDamageController）在调用前算好；
 /// 护甲获取统一经过 PlayerBuffManager，以便坚固等 Buff 影响所有护甲来源。
 /// </summary>
 public class CombatStatsManager : MonoBehaviour
@@ -209,6 +208,9 @@ public class CombatStatsManager : MonoBehaviour
     public int savedAttackBuff;
     public int savedComboCount;
 
+    [Range(0f, 1f)] public float armorRetentionRate = 0.5f;
+    public event Action<int, int> OnArmorDecayed;
+    public event Action<MonsterIdentityManager, Vector2Int> AttackFullyAbsorbedByArmor;
     public event Action OnStatsChanged;
     public event Action<int> OnActionPointCountChanged;
     public event Action<int> OnEnergySpent;
@@ -564,12 +566,19 @@ public class CombatStatsManager : MonoBehaviour
         return result;
     }
 
-    public void ResetForNewTurn()
+    public void ResetForNewTurn(bool decayArmor)
     {
         currentEnergy = maxEnergy;
         currentActionPoint = maxActionPoint;
 
-        // 护甲采用炉石式结算：战斗中跨回合保留，仅在新战斗初始化时清空。
+        if (decayArmor && currentArmor > 0)
+        {
+            int previous = currentArmor;
+            currentArmor = Mathf.FloorToInt(previous * Mathf.Clamp01(armorRetentionRate));
+            if (currentArmor < previous)
+                OnArmorDecayed?.Invoke(previous, currentArmor);
+        }
+
         ResetUsedActionPointCount();
         TriggerStatsChanged();
     }
@@ -598,13 +607,12 @@ public class CombatStatsManager : MonoBehaviour
 
     public void TriggerStatsChanged() => OnStatsChanged?.Invoke();
 
-    /// <summary>
-    /// 对玩家造成伤害的唯一入口：只做"先扣护甲、再扣血"的纯数值结算。
-    /// 传入的 damageAmount 就是最终要结算的伤害值，本方法不做任何
-    /// 减伤/加成运算——那些运算属于调用方（例如
-    /// PlayerOrientationDamageController）的职责，应在调用本方法之前完成。
-    /// </summary>
     public void TakeDamage(int damageAmount)
+    {
+        TakeDamage(damageAmount, null, null);
+    }
+
+    public void TakeDamage(int damageAmount, MonsterIdentityManager attacker, Vector2Int? attackerGrid)
     {
         int remainingDamage = damageAmount;
 
@@ -633,6 +641,9 @@ public class CombatStatsManager : MonoBehaviour
         }
 
         TriggerStatsChanged();
+
+        if (damageAmount > 0 && remainingDamage == 0 && attacker != null && attackerGrid.HasValue)
+            AttackFullyAbsorbedByArmor?.Invoke(attacker, attackerGrid.Value);
 
         if (currentHP <= 0)
         {
