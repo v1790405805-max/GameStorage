@@ -1,5 +1,7 @@
 #define _NORMALMAP 1
+#ifdef CHAOS_FADE
 #define _Surface 0.0
+#endif
 #include "MapSoftShadows.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 
@@ -56,12 +58,12 @@ half4 EnvironmentColor(Varyings v) : SV_Target
     ReadSurface(v,s,data);
     if (_DebugView > .5)
     {
-        if (_DebugView < 1.5) return half4(s.albedo,1);
-        if (_DebugView < 2.5) return half4(data.normalWS * .5 + .5,1);
-        if (_DebugView < 3.5) return half4(s.metallic.xxx,1);
-        if (_DebugView < 4.5) return half4(s.smoothness.xxx,1);
-        if (_DebugView < 5.5) return half4(s.occlusion.xxx,1);
-        return half4(s.emission,1);
+        if (_DebugView < 1.5) return half4(s.albedo,s.alpha);
+        if (_DebugView < 2.5) return half4(data.normalWS * .5 + .5,s.alpha);
+        if (_DebugView < 3.5) return half4(s.metallic.xxx,s.alpha);
+        if (_DebugView < 4.5) return half4(s.smoothness.xxx,s.alpha);
+        if (_DebugView < 5.5) return half4(s.occlusion.xxx,s.alpha);
+        return half4(s.emission,s.alpha);
     }
     InitializeBakedGIData(v,data);
     data.bakedGI = MapIndirect(data.positionWS,data.normalWS,data.bakedGI);
@@ -86,8 +88,8 @@ half4 EnvironmentColor(Varyings v) : SV_Target
     }
     half3 rgb = UniversalFragmentPBR(data,s).rgb;
     rgb = MapAtmosphere(rgb, s.emission, data.positionWS, data.normalizedScreenSpaceUV);
-    if (_MapAirSize.x > 0) return half4(rgb, 1);
-    return half4(MixFog(rgb,data.fogCoord),1);
+    if (_MapAirSize.x > 0) return half4(rgb, s.alpha);
+    return half4(MixFog(rgb,data.fogCoord),s.alpha);
 }
 
 half4 EnvironmentNormals(Varyings v) : SV_Target

@@ -33,6 +33,11 @@ public class MonsterInfoUI : MonoBehaviour
     [Tooltip("Item 根节点间距。允许负值以压缩 Item 的中心距离。")]
     [SerializeField] private float intentItemSpacing = 8f;
 
+    // Map001 Robot_1 的单项布局，坐标相对于 IntentArea 中心。
+    [SerializeField] private Vector2 iconPosition = new Vector2(-16.7f, 23.2f);
+    [SerializeField] private Vector2 valuePosition = new Vector2(67f, 14f);
+    [SerializeField, Min(1f)] private float intentValueFontSize = 18.3f;
+
     [Header("意图类型图标与颜色配置")]
     [SerializeField, FormerlySerializedAs("attackIcon")]
     private Sprite meleeAttackIcon;
@@ -72,6 +77,8 @@ public class MonsterInfoUI : MonoBehaviour
     private TurnManager subscribedTurnManager;
     private readonly List<IntentItemView> intentItems =
         new List<IntentItemView>();
+    private IntentBackground background1;
+    private IntentBackground background2;
     private bool intentTemplatesInitialized;
 
     private Camera MainCamera => MainCameraAppoint.Current;
@@ -245,7 +252,7 @@ public class MonsterInfoUI : MonoBehaviour
             intentItems[i].Root.gameObject.SetActive(false);
         }
 
-        ApplySymmetricIntentLayout(actions.Count);
+        ApplyIntentLayout(actions.Count);
     }
 
     private void InitializeIntentTemplates()
@@ -270,19 +277,39 @@ public class MonsterInfoUI : MonoBehaviour
         }
 
         ConfigureCenteredRect(intentContainer);
-        intentContainer.anchoredPosition = new Vector2(
-            0f,
-            ResolveTemplateIntentVerticalOffset());
+        intentContainer.pivot = new Vector2(0f, 0.5f);
+        intentContainer.anchoredPosition = iconPosition - Vector2.right * (intentItemWidth * 0.5f);
+        background1 = new IntentBackground(intentRoot.transform.Find("IntentBackground1") as RectTransform);
+        background2 = new IntentBackground(intentRoot.transform.Find("IntentBackground2") as RectTransform);
         intentIcon.gameObject.SetActive(false);
         intentValueText.gameObject.SetActive(false);
         intentTemplatesInitialized = true;
     }
 
-    private float ResolveTemplateIntentVerticalOffset()
+    private readonly struct IntentBackground
     {
-        float iconY = intentIcon.rectTransform.anchoredPosition.y;
-        float valueY = intentValueText.rectTransform.anchoredPosition.y;
-        return (iconY + valueY) * 0.5f;
+        private readonly RectTransform rect;
+        private readonly float initialWidth;
+        private readonly Vector2 initialPosition;
+
+        public IntentBackground(RectTransform rect)
+        {
+            this.rect = rect;
+            initialWidth = rect != null ? rect.sizeDelta.x : 0f;
+            initialPosition = rect != null ? rect.anchoredPosition : Vector2.zero;
+        }
+
+        public void SetRightEdge(float rightEdge)
+        {
+            if (rect == null || rect.localScale.x <= 0f)
+                return;
+
+            // 从原始右边缘计算变化量，补偿缩放和轴心，保持左边缘不动。
+            float initialRight = initialPosition.x + initialWidth * rect.localScale.x * (1f - rect.pivot.x);
+            float distance = rightEdge - initialRight;
+            rect.sizeDelta = new Vector2(initialWidth + distance / rect.localScale.x, rect.sizeDelta.y);
+            rect.anchoredPosition = initialPosition + Vector2.right * (distance * rect.pivot.x);
+        }
     }
 
     private void EnsureIntentItemCount(int requiredCount)
@@ -304,6 +331,7 @@ public class MonsterInfoUI : MonoBehaviour
             itemObject.GetComponent<RectTransform>();
         itemRect.SetParent(intentContainer, false);
         ConfigureCenteredRect(itemRect);
+        itemRect.anchorMin = itemRect.anchorMax = new Vector2(0f, 0.5f);
         itemRect.sizeDelta = new Vector2(
             intentItemWidth,
             72f);
@@ -332,19 +360,17 @@ public class MonsterInfoUI : MonoBehaviour
         RectTransform valueRect =
             valueObject.GetComponent<RectTransform>();
         ConfigureCenteredRect(valueRect);
-        valueRect.sizeDelta = new Vector2(
-            intentItemWidth * 0.46f,
-            48f);
-        valueRect.localScale = intentValueText.rectTransform.localScale;
-        valueText.alignment = TextAlignmentOptions.Center;
+        valueRect.sizeDelta = new Vector2(200f, 50f);
+        valueRect.anchoredPosition = valuePosition - iconPosition;
+        valueText.enableAutoSizing = false;
+        valueText.fontSize = intentValueFontSize;
+        valueText.alignment = TextAlignmentOptions.TopLeft;
 
         return new IntentItemView
         {
             Root = itemRect,
             Icon = icon,
-            IconRect = iconRect,
-            Value = valueText,
-            ValueRect = valueRect
+            Value = valueText
         };
     }
 
@@ -368,37 +394,25 @@ public class MonsterInfoUI : MonoBehaviour
             ? action.IntentValue.ToString()
             : string.Empty;
         item.Value.color = color;
-
-        item.IconRect.anchoredPosition = new Vector2(
-            showValue ? -intentItemWidth * 0.22f : 0f,
-            0f);
-        item.ValueRect.anchoredPosition = new Vector2(
-            intentItemWidth * 0.18f,
-            0f);
     }
 
-    private void ApplySymmetricIntentLayout(int count)
+    private void ApplyIntentLayout(int count)
     {
-        if (intentContainer == null || count <= 0)
-        {
-            return;
-        }
-
-        float step = intentItemWidth + intentItemSpacing;
-        float totalWidth =
-            count * intentItemWidth +
-            (count - 1) * intentItemSpacing;
-        float startX =
-            -(totalWidth - intentItemWidth) * 0.5f;
-
-        intentContainer.sizeDelta = new Vector2(
-            totalWidth,
-            72f);
+        const float twoIntentSpacingReduction = 30f;
+        float spacing = count == 2 ? intentItemSpacing - twoIntentSpacingReduction : intentItemSpacing;
+        float step = Mathf.Max(1f, intentItemWidth + spacing);
+        float extension = (count - 1) * step;
+        intentContainer.sizeDelta = new Vector2(intentItemWidth + extension, 72f);
+        const float rightPadding = 19f;
+        RectTransform icon = intentIcon.rectTransform;
+        float rightEdge = iconPosition.x + extension + icon.rect.width * Mathf.Abs(icon.localScale.x) * 0.5f + rightPadding;
+        background1.SetRightEdge(rightEdge);
+        background2.SetRightEdge(rightEdge);
 
         for (int i = 0; i < count; i++)
         {
             intentItems[i].Root.anchoredPosition =
-                new Vector2(startX + i * step, 0f);
+                new Vector2(intentItemWidth * 0.5f + i * step, 0f);
         }
     }
 
@@ -490,8 +504,6 @@ public class MonsterInfoUI : MonoBehaviour
     {
         public RectTransform Root;
         public Image Icon;
-        public RectTransform IconRect;
         public TextMeshProUGUI Value;
-        public RectTransform ValueRect;
     }
 }

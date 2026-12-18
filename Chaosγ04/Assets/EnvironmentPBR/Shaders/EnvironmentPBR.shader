@@ -2,6 +2,13 @@ Shader "Chaos/Environment/PBR"
 {
     Properties
     {
+        [Enum(Opaque,0,Transparent,1)] _Surface("Surface Type（表面类型）", Float) = 0
+        [ToggleUI] _AlphaClip("Alpha Clipping（透明裁剪）", Float) = 0
+        _Cutoff("Threshold（裁剪阈值）", Range(0,1)) = 0.5
+        [HideInInspector] _SrcBlend("Source Blend", Float) = 1
+        [HideInInspector] _DstBlend("Destination Blend", Float) = 0
+        [HideInInspector] _ZWrite("Depth Write", Float) = 1
+
         [MainTexture] _BaseMap("基础颜色贴图", 2D) = "white" {}
         [MainColor] _BaseColor("基础颜色", Color) = (1,1,1,1)
         [Normal][NoScaleOffset] _BumpMap("法线贴图", 2D) = "bump" {}
@@ -47,7 +54,11 @@ Shader "Chaos/Environment/PBR"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForwardOnly" }
+            Blend [_SrcBlend] [_DstBlend], One [_DstBlend]
+            ZWrite [_ZWrite]
             HLSLPROGRAM
+            #pragma shader_feature_local _SURFACE_TYPE_TRANSPARENT
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma target 3.5
             #pragma vertex LitPassVertex
             #pragma fragment EnvironmentColor
@@ -81,6 +92,7 @@ Shader "Chaos/Environment/PBR"
             #pragma target 3.5
             #pragma vertex LitPassVertex
             #pragma fragment EnvironmentNormals
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma shader_feature_local_fragment _WORLD_DETAIL
             #pragma shader_feature_local_fragment _POLISHED
             #pragma multi_compile_instancing
@@ -96,14 +108,10 @@ Shader "Chaos/Environment/PBR"
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex DepthOnlyVertex
-            #pragma fragment EnvironmentDepth
+            #pragma fragment DepthOnlyFragment
+            #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
-            float EnvironmentDepth(Varyings v) : SV_Target
-            {
-                ClipOccluder(v.positionCS.xy);
-                return v.positionCS.z;
-            }
             ENDHLSL
         }
         Pass
@@ -115,6 +123,7 @@ Shader "Chaos/Environment/PBR"
             #pragma target 3.5
             #pragma vertex ShadowPassVertex
             #pragma fragment ShadowPassFragment
+            #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
@@ -129,9 +138,11 @@ Shader "Chaos/Environment/PBR"
             #pragma target 3.5
             #pragma vertex UniversalVertexMeta
             #pragma fragment UniversalFragmentMetaLit
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma shader_feature EDITOR_VISUALIZATION
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitMetaPass.hlsl"
             ENDHLSL
         }
     }
+    CustomEditor "Chaos.EnvironmentPBR.EnvironmentPBRGUI"
 }

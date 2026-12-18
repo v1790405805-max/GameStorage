@@ -11,6 +11,9 @@
 CBUFFER_START(UnityPerMaterial)
 float4 _BaseMap_ST, _BaseMap_TexelSize;
 half4 _BaseColor, _EmissionColor;
+#ifndef CHAOS_FADE
+half _Surface, _Cutoff;
+#endif
 half _BumpScale, _Metallic, _Smoothness, _OcclusionStrength;
 half _MetalBase, _MetalGlossOffset, _SideFill;
 half _OcclusionAlpha, _NeutralMetal, _MetalRoughness, _PaintRoughness;
@@ -26,7 +29,11 @@ TEXTURE2D(_RoughnessMap); SAMPLER(sampler_RoughnessMap);
 void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
 {
     s = (SurfaceData)0;
-    s.albedo = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv).rgb * _BaseColor.rgb;
+    half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv);
+    s.albedo = baseSample.rgb * _BaseColor.rgb;
+#if defined(_ALPHATEST_ON)
+    Alpha(baseSample.a, _BaseColor, _Cutoff);
+#endif
     s.normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap,sampler_BumpMap,uv),_BumpScale);
     half metal = SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_MetallicGlossMap,uv).r;
 #ifndef UNITY_COLORSPACE_GAMMA
@@ -37,7 +44,11 @@ void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
     s.smoothness = saturate(_Smoothness + metal * _MetalGlossOffset);
     s.occlusion = lerp(1, SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,uv).g, _OcclusionStrength);
     s.emission = SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,uv).rgb * _EmissionColor.rgb;
+#if defined(_SURFACE_TYPE_TRANSPARENT)
+    s.alpha = saturate(baseSample.a * _BaseColor.a);
+#else
     s.alpha = 1;
+#endif
 }
 
 void ClipOccluder(float2 pixel)

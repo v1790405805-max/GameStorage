@@ -80,8 +80,8 @@ public class GridManager : MonoBehaviour
 
         if (Application.isPlaying)
         {
+            // 启动时沿用场景中格子名称保存的逻辑层级，保留手动调整的地形高度。
             RebuildReferencesFromHierarchy();
-            RebuildLayerNamesFromPlane();
             RebuildCoordinateIndex();
         }
     }

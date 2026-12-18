@@ -147,6 +147,9 @@ namespace Chaos.EnvironmentPBR
                 var scale=m.GetTextureScale("_BaseMap");
                 var offset=m.GetTextureOffset("_BaseMap");
                 var tint=m.GetColor("_BaseColor").linear;
+                float opacity=tint.a;
+                float cutoff=m.IsKeywordEnabled("_ALPHATEST_ON") && m.HasProperty("_Cutoff")
+                    ? m.GetFloat("_Cutoff") : 0f;
                 float metal=m.HasProperty("_MetalBase")?m.GetFloat("_MetalBase"):0;
                 tint*=.84f*(1-metal);
                 var power=m.GetColor("_EmissionColor");
@@ -166,6 +169,7 @@ namespace Chaos.EnvironmentPBR
                         int index=(int)q.x+NX*((int)q.y+NY*(int)q.z);
                         var st=Vector2.Scale(uv[i]*(1-f-g)+uv[j]*f+uv[k]*g,scale)+offset;
                         int pixel=(Mathf.FloorToInt(st.x*256)&255)+256*(Mathf.FloorToInt(st.y*256)&255);
+                        if(paint[pixel].a*opacity < cutoff) continue;
                         var c=paint[pixel]*tint;
                         c.a=1;
                         colors[index]=c;
