@@ -59,6 +59,10 @@ public class BattleQuestManager : MonoBehaviour
     [Header("关卡任务阶段配置（普通关配1个阶段，教学关配多个阶段）")]
     public List<QuestStageData> stages = new List<QuestStageData>();
 
+    private BattleConditionManager battle;
+    private PlayerMoveController player;
+    private bool started;
+
     private CanvasGroup panelCanvasGroup;
     private int currentStageIndex = 0;
     private bool isTransitioningStage = false;
@@ -98,6 +102,7 @@ public class BattleQuestManager : MonoBehaviour
         if (GuideManager.Instance != null)
             GuideManager.Instance.GuideBehaviorStarted += OnGuideBehaviorStarted;
         MonsterStats.OnAnyMonsterDied += OnMonsterDied;
+        if (started) SubscribeToObjectives();
     }
 
     private void OnDisable()
@@ -105,10 +110,38 @@ public class BattleQuestManager : MonoBehaviour
         if (GuideManager.Instance != null)
             GuideManager.Instance.GuideBehaviorStarted -= OnGuideBehaviorStarted;
         MonsterStats.OnAnyMonsterDied -= OnMonsterDied;
+        if (battle != null) battle.ConditionCompleted -= OnConditionCompleted;
+        if (player != null) player.MovementCompleted -= OnMovementCompleted;
+    }
+
+    private void SubscribeToObjectives()
+    {
+        battle = BattleConditionManager.Instance;
+        player = FindFirstObjectByType<PlayerMoveController>();
+        if (battle != null) battle.ConditionCompleted += OnConditionCompleted;
+        if (player != null) player.MovementCompleted += OnMovementCompleted;
+    }
+
+    private void OnConditionCompleted(BattleConditionManager.ConditionType type, CellManager cell)
+    {
+        if (type == BattleConditionManager.ConditionType.ReachGridPosition && cell != null)
+            NotifyPlayerMovedToTile(cell.gameObject);
+        else if (type == BattleConditionManager.ConditionType.KillAllMonsters)
+            CheckCondition(QuestConditionType.KillAllMonsters, confirmed: true);
+    }
+
+    private void OnMovementCompleted(CellManager cell)
+    {
+        // Standalone travel quests still work without a battle objective.
+        if (battle != null && battle.HasCondition(BattleConditionManager.ConditionType.ReachGridPosition, cell))
+            return;
+        NotifyPlayerMovedToTile(cell.gameObject);
     }
 
     private void Start()
     {
+        started = true;
+        SubscribeToObjectives();
         if (stages.Count > 0)
         {
             bool shouldShowInitially = firstVisibleStageIndex <= 0;
@@ -227,7 +260,8 @@ public class BattleQuestManager : MonoBehaviour
 
     private void EvaluateMonsterQuests()
     {
-        CheckCondition(QuestConditionType.KillAllMonsters);
+        if (battle == null || !battle.HasCondition(BattleConditionManager.ConditionType.KillAllMonsters))
+            CheckCondition(QuestConditionType.KillAllMonsters);
         CheckCondition(QuestConditionType.KillMonstersByName);
         CheckCondition(QuestConditionType.KillMonstersByTag);
     }
@@ -272,7 +306,7 @@ public class BattleQuestManager : MonoBehaviour
 
     // ==================== 核心判定逻辑 ====================
 
-    private void CheckCondition(QuestConditionType type)
+    private void CheckCondition(QuestConditionType type, bool confirmed = false)
     {
         if (currentStageIndex >= stages.Count || isTransitioningStage) return;
 
@@ -288,6 +322,11 @@ public class BattleQuestManager : MonoBehaviour
                     break;
 
                 case QuestConditionType.KillAllMonsters:
+                    if (confirmed)
+                    {
+                        met = true;
+                        break;
+                    }
                     MonsterStats[] allMonsters = FindObjectsByType<MonsterStats>(FindObjectsSortMode.None);
                     bool anyAlive = false;
                     foreach (var m in allMonsters)

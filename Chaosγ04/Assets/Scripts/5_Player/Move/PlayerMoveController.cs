@@ -34,6 +34,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
     private bool isMoving = false;
     public bool IsMoving => isMoving;
+    public event Action<CellManager> MovementCompleted;
     private bool isManualMoveInProgress = false;
     public bool IsManualMoveInProgress => isManualMoveInProgress;
     public Transform PlayerTransform => playerTransform;
@@ -61,7 +62,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
     private CellManager pendingPressCell;
     private float pressStartTime = -1f;
-    private bool suppressMapFocusUntilRelease = false;
+    private bool suppressCameraFocusUntilRelease = false;
 
     public bool IsUsingCard { get; set; } = false;
 
@@ -122,6 +123,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
     private void Update()
     {
+        if (GameSettingsManager.InputBlocked) return;
         bool isDealingCards =
             CardManager.Instance != null &&
             (CardManager.Instance.IsDealingCards ||
@@ -252,7 +254,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         return x == playerGridPos.x && z == playerGridPos.y;
     }
 
-    public bool ShouldAllowMapFocus
+    public bool ShouldAllowCameraFocus
     {
         get
         {
@@ -263,20 +265,20 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         }
     }
 
-    internal void SuppressMapFocusUntilRelease()
+    internal void SuppressCameraFocusUntilRelease()
     {
-        suppressMapFocusUntilRelease = true;
+        suppressCameraFocusUntilRelease = true;
     }
 
     /// <summary>
-    /// 由 MapInspector 在左键松开时消费，确保取消目标选择的点击不会再触发视聚焦。
+    /// 由 BattleCameraController 在左键松开时消费，确保取消目标选择的点击不会再触发视聚焦。
     /// </summary>
-    public bool ConsumeMapFocusSuppression()
+    public bool ConsumeCameraFocusSuppression()
     {
-        if (!suppressMapFocusUntilRelease)
+        if (!suppressCameraFocusUntilRelease)
             return false;
 
-        suppressMapFocusUntilRelease = false;
+        suppressCameraFocusUntilRelease = false;
         return true;
     }
 
@@ -435,10 +437,13 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
 
         isMoving = false;
         if (playerAnimator != null) playerAnimator.SetBool("Move", false);
-        if (playerOccupiedCell != null)
-        {
-            BattleQuestManager.Instance?.NotifyPlayerMovedToTile(playerOccupiedCell.gameObject);
-        }
+        NotifyMovementCompleted();
+    }
+
+    private void NotifyMovementCompleted()
+    {
+        if (playerOccupiedCell == null) return;
+        MovementCompleted?.Invoke(playerOccupiedCell);
     }
 
     private void HandleGridInteraction()
@@ -496,7 +501,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             Mouse.current.leftButton.wasPressedThisFrame &&
             IsPlayerGridCell(hoverCell))
         {
-            SuppressMapFocusUntilRelease();
+            SuppressCameraFocusUntilRelease();
             ClearClickedGrid();
             return;
         }
@@ -1010,10 +1015,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
         isManualMoveInProgress = false;
         isMoving = false;
         if (playerAnimator != null) playerAnimator.SetBool("Move", false);
-        if (playerOccupiedCell != null)
-        {
-            BattleQuestManager.Instance?.NotifyPlayerMovedToTile(playerOccupiedCell.gameObject);
-        }
+        NotifyMovementCompleted();
 
         onFinished?.Invoke(true);
     }

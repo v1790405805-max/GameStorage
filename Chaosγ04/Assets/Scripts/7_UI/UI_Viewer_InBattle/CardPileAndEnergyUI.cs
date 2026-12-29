@@ -59,6 +59,14 @@ public class CardPileAndEnergyUI : MonoBehaviour
     {
         if (drawPileText != null) drawPileText.text = drawCount.ToString();
         if (discardPileText != null) discardPileText.text = discardCount.ToString();
+
+        var viewer = CardPileViewerUI.Instance;
+        var cards = CardManager.Instance;
+        if (viewer && viewer.IsOpen && cards)
+        {
+            if (viewer.ShowingDrawPile) viewer.RefreshPile(cards.drawPile, "³éÅÆ¶Ñ");
+            else viewer.RefreshPile(cards.discardPile, "ÆúÅÆ¶Ñ");
+        }
     }
 
     #endregion

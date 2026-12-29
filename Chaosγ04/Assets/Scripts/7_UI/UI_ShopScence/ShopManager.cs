@@ -663,8 +663,9 @@ public class ShopManager : MonoBehaviour
         return new List<CardData>();
     }
 
-    private void OnLeaveShopClicked()
+    public void OnLeaveShopClicked()
     {
+        RunDataManager.Instance?.CompleteCurrentNode();
         SceneManager.LoadScene(mapSceneName);
     }
 }

@@ -62,6 +62,7 @@ public class TurnManager : MonoBehaviour
     private Coroutine enemyTurnCoroutine;
     private Coroutine drawPhaseWatcherCoroutine;
     private int enemyBehaviourDeploymentHolds;
+    public bool IsDeployingEnemies => enemyBehaviourDeploymentHolds > 0;
 
     private void Awake()
     {
@@ -193,6 +194,7 @@ public class TurnManager : MonoBehaviour
         PlayerBuffManager.Instance?.SetSturdy(saveObj.savedSturdy);
         PlayerBuffManager.Instance?.SetAttackBuff(saveObj.savedAttackBuff);
 
+        BattleConditionManager.Instance?.RestoreProgress(saveObj.savedBattleProgress);
         saveObj.hasSavedGame = false;
         currentTurn = TurnState.Player;
         SetPhase(TurnPhase.PlayerAction);
@@ -280,8 +282,8 @@ public class TurnManager : MonoBehaviour
         SetPhase(TurnPhase.Draw);
 
         SetGroupState(playerBehaviours, true);
-        MapInspector.Instance?.SetMapMode(false);
-        MapInspector.Instance?.FocusOnPlayerCell();
+        BattleCameraController.Instance?.SetOverviewMode(false);
+        BattleCameraController.Instance?.FocusOnPlayerCell();
 
         TurnStateChanged?.Invoke(currentTurn);
 
@@ -329,7 +331,7 @@ public class TurnManager : MonoBehaviour
 
         SetPhase(TurnPhase.EnemyAction);
         SetGroupState(playerBehaviours, false);
-        MapInspector.Instance?.SetMapMode(true);
+        BattleCameraController.Instance?.SetOverviewMode(true);
         AbilityCore.NotifyEnemyTurnStarted();
 
         TurnStateChanged?.Invoke(currentTurn);
@@ -410,8 +412,8 @@ public class TurnManager : MonoBehaviour
         }
 
         SetPhase(TurnPhase.Discard);
-        MapInspector.Instance?.SetMapMode(false);
-        MapInspector.Instance?.FocusOnPlayerCell();
+        BattleCameraController.Instance?.SetOverviewMode(false);
+        BattleCameraController.Instance?.FocusOnPlayerCell();
         yield return PlayDiscardPhase();
 
         enemyTurnCoroutine = null;

@@ -389,7 +389,7 @@ public class PlayerOrientationController : MonoBehaviour
             return;
         }
 
-        playerMoveController.SuppressMapFocusUntilRelease();
+        playerMoveController.SuppressCameraFocusUntilRelease();
         SetOrientation(orientation);
         if (hideButtonsRoutine != null)
             StopCoroutine(hideButtonsRoutine);
@@ -527,6 +527,7 @@ public class PlayerOrientationController : MonoBehaviour
 
     private void Update()
     {
+        if (GameSettingsManager.InputBlocked) return;
         // 非玩家回合：与 PlayerMoveController 行为一致，直接收起按钮
         if (TurnManager.Instance != null && TurnManager.Instance.CurrentTurn != TurnState.Player)
         {

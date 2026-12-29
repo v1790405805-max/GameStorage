@@ -5,6 +5,7 @@ using UnityEngine.Serialization;
 public class SLManager : MonoBehaviour, ITurnStateListener
 {
     public static SLManager Instance { get; private set; }
+    public static event System.Action TurnSnapshotRestored;
 
     [Header("SL 功能开关")]
     [Tooltip("是否只允许在玩家回合内进行读档")]
@@ -34,6 +35,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
     // 回合数快照
     [SerializeField] private int snapshotRoundCount;
+    private BattleConditionManager.Progress snapshotBattleProgress;
 
     [Header("快照 - 卡组状态（仅供 Inspector 预览）")]
     [SerializeField] private List<CardData> snapshotHand = new List<CardData>();
@@ -108,6 +110,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         CaptureCardState();
         CapturePositions();
         CaptureEnemyStates();
+        snapshotBattleProgress = BattleConditionManager.Instance?.CaptureProgress();
 
         if (TurnManager.Instance != null)
         {
@@ -195,6 +198,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         TurnStartSnapshotData data = new TurnStartSnapshotData();
 
         data.roundCount = snapshotRoundCount;
+        data.battleProgress = snapshotBattleProgress;
         data.hp = snapshotHP;
         data.armor = snapshotArmor;
         data.energy = snapshotEnergy;
@@ -221,6 +225,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
         hasSnapshot = true;
         snapshotRoundCount = data.roundCount;
+        snapshotBattleProgress = data.battleProgress;
         snapshotHP = data.hp;
         snapshotArmor = data.armor;
         snapshotEnergy = data.energy;
@@ -247,6 +252,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
     public void OnSLButtonPressed()
     {
+        if (GameSettingsManager.InputBlocked) return;
         if (!hasSnapshot)
         {
             Debug.LogWarning("[SLManager] 当前没有可用的存档，无法读档。");
@@ -272,13 +278,15 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         RestoreCardState();
         RestorePositions();
         RestoreEnemyStates();
+        BattleConditionManager.Instance?.RestoreProgress(snapshotBattleProgress);
 
         if (TurnManager.Instance != null)
         {
             TurnManager.Instance.RestoreRoundCount(snapshotRoundCount);
         }
 
-        MapInspector.Instance?.FocusOnPlayerCell();
+        BattleCameraController.Instance?.FocusOnPlayerCell();
+        TurnSnapshotRestored?.Invoke();
 
         if (logDebugInfo)
         {
@@ -398,6 +406,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
     {
         hasSnapshot = false;
         snapshotRoundCount = 0;
+        snapshotBattleProgress = null;
         snapshotUsedActionPointCount = 0;
         snapshotSturdy = 0;
         snapshotAttackBuff = 0;

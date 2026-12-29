@@ -29,16 +29,21 @@ public class RunDataManager : MonoBehaviour
 
     [Tooltip("玩家跨场景最大生命值")]
     public int playerMaxHP = 50;
+    private int initialMaxHP;
 
     // 货币与血量变化事件（供 TopBar UI 实时监听刷新）
     public event Action<int> OnCurrencyChanged;
     public event Action<int, int> OnPlayerHPChanged;
 
-    [Header("--- 大地图进度追踪 ---")]
-    [Tooltip("整局游戏唯一的地图图纸缓存")]
-    public MapData savedMapData;
+    public bool TutorialCompleted { get; private set; }
+    public int ChapterIndex { get; private set; }
+    private MapNodeData pendingNode;
 
-    [Tooltip("玩家当前所在的层级。-1代表还没出发。")]
+    [Header("--- 大地图进度追踪 ---")]
+    [Tooltip("当前章节地图")]
+    public GeneratedMap savedMapData;
+
+    [Tooltip("最后完成的层级。-1代表还没出发。")]
     public int currentFloor = -1;
 
     [Tooltip("玩家当前所在的节点类型（用于战斗结算判断）")]
@@ -65,6 +70,7 @@ public class RunDataManager : MonoBehaviour
             DontDestroyOnLoad(gameObject);
 
             // 【核心修复】：启动时以配置的 initialCurrency 为准，杜绝被序列化的旧值覆盖
+            initialMaxHP = playerMaxHP;
             currency = initialCurrency;
             playerCurrentHP = playerMaxHP;
 
@@ -165,41 +171,94 @@ public class RunDataManager : MonoBehaviour
 
     // ==================== 地图与重置接口 ====================
 
-    public void SaveAvailableNextNodes(List<MapNode> nextNodes)
+    public void SetChapterMap(int index, GeneratedMap map, bool completeTutorial)
     {
-        availableNextNodeNames.Clear();
-        foreach (var node in nextNodes)
-        {
-            if (node != null)
-            {
-                availableNextNodeNames.Add(node.gameObject.name);
-            }
-        }
+        ChapterIndex = index;
+        savedMapData = map;
+        if (index != 0 || !completeTutorial) return;
+
+        // The tutorial finished before its node existed. Apply its paths exactly once.
+        TutorialCompleted = true;
+        if (TryEnterNode(map.floors[0].nodesInFloor[0])) CommitPendingNode();
     }
 
-    public void AddVisitedNode(string nodeName)
+    public bool CanEnterNode(MapNodeData node)
     {
-        if (!visitedNodeNames.Contains(nodeName))
+        if (node == null || pendingVictorySummary || pendingNode != null) return false;
+        return currentFloor == -1 ? node.floor == 0 : availableNextNodeNames.Contains(node.Id);
+    }
+
+    public bool TryEnterNode(MapNodeData node)
+    {
+        if (!CanEnterNode(node)) return false;
+        pendingNode = node;
+        currentNodeType = node.nodeType;
+        return true;
+    }
+
+    public void CompleteCurrentNode()
+    {
+        string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        if (ChapterIndex == 0 && scene == MapGenerator.TutorialScene)
         {
-            visitedNodeNames.Add(nodeName);
+            TutorialCompleted = true;
+            if (!(savedMapData?.floors?.Count > 0)) return;
         }
+        if (pendingNode == null || pendingNode.targetSceneName != scene)
+            return;
+
+        CommitPendingNode();
+    }
+
+    private void CommitPendingNode()
+    {
+        currentFloor = pendingNode.floor;
+        visitedNodeNames.Add(pendingNode.Id);
+        availableNextNodeNames.Clear();
+        foreach (var path in pendingNode.outgoingPaths)
+            availableNextNodeNames.Add(savedMapData.floors[path.x].nodesInFloor[path.y].Id);
+        pendingNode = null;
+    }
+
+    public string FinishBoss(string mapScene)
+    {
+        if (pendingNode?.nodeType != MapNodeType.Boss) return mapScene;
+        CompleteCurrentNode();
+        if (pendingNode != null) return null;
+        if (savedMapData.isFinalChapter)
+        {
+            pendingVictorySummary = true;
+            return mapScene;
+        }
+
+        ChapterIndex++;
+        ResetMapProgress();
+        return mapScene;
+    }
+
+    private void ResetMapProgress()
+    {
+        pendingNode = null;
+        savedMapData = null;
+        currentFloor = -1;
+        currentNodeType = MapNodeType.Event;
+        pendingVictorySummary = false;
+        availableNextNodeNames.Clear();
+        visitedNodeNames.Clear();
     }
 
     public void ResetRunData()
     {
         InitializeRunDeck();
+        playerMaxHP = initialMaxHP;
         currency = initialCurrency;
         playerCurrentHP = playerMaxHP;
         OnCurrencyChanged?.Invoke(currency);
         OnPlayerHPChanged?.Invoke(playerCurrentHP, playerMaxHP);
 
-        savedMapData = null;
-        currentFloor = -1;
-        currentNodeType = MapNodeType.Event;
-        pendingVictorySummary = false;
-
-        availableNextNodeNames.Clear();
-        visitedNodeNames.Clear();
+        TutorialCompleted = false;
+        ChapterIndex = 0;
+        ResetMapProgress();
 
         totalKills = 0;
         totalDamageDealt = 0;

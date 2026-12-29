@@ -42,6 +42,7 @@ public class PauseMenuController : MonoBehaviour
 
     private void Update()
     {
+        if (GameSettingsManager.InputBlocked) return;
         bool isEscPressed = false;
 
 #if ENABLE_INPUT_SYSTEM
@@ -89,6 +90,7 @@ public class PauseMenuController : MonoBehaviour
     /// </summary>
     public void TogglePauseMenu()
     {
+        if (GameSettingsManager.InputBlocked) return;
         if (pausePanel == null || canvasGroup == null) return;
 
         isPaused = !isPaused;

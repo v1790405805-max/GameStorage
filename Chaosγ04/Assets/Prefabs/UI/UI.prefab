@@ -1921,18 +1921,17 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1a641f740daf5ab438255b75d6f4de66, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MapInspector
+  m_EditorClassIdentifier: Assembly-CSharp::BattleCameraController
   mapClickTarget: {fileID: 0}
   mapLayerMask:
     serializedVersion: 2
     m_Bits: 0
-  mapShortcutKey: 1
   handArea: {fileID: 4216251886816289735}
   handCollapsedTarget: {fileID: 7057989674885856311}
   nonEssentialHUD: {fileID: 0}
   collapsedCardSpacing: -50
   battleCameraSize: 190
-  mapInspectCameraSize: 120
+  overviewCameraSize: 120
   enableBounds: 1
   minX: -100
   maxX: 100

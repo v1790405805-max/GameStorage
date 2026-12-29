@@ -39,6 +39,22 @@ public class GlobalDeckViewerUI : MonoBehaviour
 
     private readonly List<GameObject> spawnedCardObjects = new List<GameObject>();
 
+    public bool IsOpen => panelRoot && panelRoot.activeInHierarchy;
+    public Button OpenButton => openDeckButton;
+
+    [SerializeField] private TMP_Text deckCountText;
+    private int displayedCount = -1;
+
+    private void LateUpdate()
+    {
+        if (!deckCountText) return;
+        int count = RunDataManager.Instance?.playerGlobalDeck?.Count ?? 0;
+        if (count == displayedCount) return;
+        displayedCount = count;
+        deckCountText.text = $"{count} CARDS";
+        if (IsOpen) RefreshDeckDisplay();
+    }
+
     private void Awake()
     {
         Instance = this;
@@ -79,7 +95,11 @@ public class GlobalDeckViewerUI : MonoBehaviour
         if (trigger == null) trigger = target.AddComponent<EventTrigger>();
 
         EventTrigger.Entry downEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
-        downEntry.callback.AddListener((d) => { callback.Invoke(); });
+        downEntry.callback.AddListener(d =>
+        {
+            if (target.TryGetComponent<Button>(out var button) &&
+                button.isActiveAndEnabled && button.IsInteractable()) callback.Invoke();
+        });
         trigger.triggers.Add(downEntry);
     }
 
@@ -98,6 +118,7 @@ public class GlobalDeckViewerUI : MonoBehaviour
 
     public void CloseViewer()
     {
+        GameSettingsManager.ConsumeClose();
         if (panelRoot != null)
         {
             panelRoot.SetActive(false);
@@ -170,7 +191,7 @@ public class GlobalDeckViewerUI : MonoBehaviour
             if (cardUI != null)
             {
                 cardUI.isDisplayOnly = true;
-                cardUI.Setup(data);
+                cardUI.Setup(data, false);
             }
         }
     }

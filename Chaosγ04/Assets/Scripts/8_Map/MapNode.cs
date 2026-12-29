@@ -74,27 +74,24 @@ public class MapNode : MonoBehaviour
         }
     }
 
+    public MapNodeData Data { get; set; }
+
     private void OnNodeClicked()
     {
-        Debug.Log($"[MapNode] 玩家点击了节点：第 {floorIndex} 层，准备跳转场景...");
-
-        if (RunDataManager.Instance != null)
+        var run = RunDataManager.Instance;
+        if (run == null || !run.CanEnterNode(Data)) return;
+        // Check before reserving the node so another branch can still be selected.
+        if (sceneLoader == null || string.IsNullOrWhiteSpace(Data.targetSceneName) ||
+            !Application.CanStreamedLevelBeLoaded(Data.targetSceneName))
         {
-            RunDataManager.Instance.currentFloor = floorIndex;
-            RunDataManager.Instance.currentNodeType = myNodeType;
-
-            isVisited = true;
-            RunDataManager.Instance.AddVisitedNode(this.gameObject.name);
-            RunDataManager.Instance.SaveAvailableNextNodes(nextNodes);
+            Debug.LogWarning($"[MapNode] 第 {floorIndex + 1} 层无法进入 {Data.targetSceneName}，请检查节点配置及构建列表。", this);
+            var label = GetComponentInChildren<TMPro.TMP_Text>();
+            if (label != null) label.text = "场景不可用";
+            return;
         }
-        else
-        {
-            Debug.LogWarning("[MapNode] 当前场景未找到 RunDataManager，地图进度将不会被保存！");
-        }
-
-        if (sceneLoader != null)
-        {
-            sceneLoader.LoadTargetScene();
-        }
+        if (!run.TryEnterNode(Data)) return;
+        sceneLoader.targetSceneName = Data.targetSceneName;
+        nodeButton.interactable = false;
+        sceneLoader.LoadTargetScene();
     }
 }

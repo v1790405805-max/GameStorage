@@ -653,6 +653,7 @@ public sealed class GuideManager : MonoBehaviour
 
     private void Update()
     {
+        if (GameSettingsManager.InputBlocked) return;
         if (!guideSequenceActive)
         {
             return;
@@ -2083,14 +2084,14 @@ public sealed class GuideManager : MonoBehaviour
 
         if (blockDefaultWorldInspectors)
         {
-            if (MapInspector.Instance != null)
+            if (BattleCameraController.Instance != null)
             {
-                AddGuideInput(MapInspector.Instance);
+                AddGuideInput(BattleCameraController.Instance);
             }
             else
             {
-                MapInspector mapInspector = FindFirstObjectByType<MapInspector>();
-                AddGuideInput(mapInspector);
+                BattleCameraController battleCamera = FindFirstObjectByType<BattleCameraController>();
+                AddGuideInput(battleCamera);
             }
 
             AddGuideInput(FindFirstObjectByType<MonsterAttackRangeVisualizer>());
@@ -2178,7 +2179,9 @@ public sealed class GuideManager : MonoBehaviour
 
         foreach (Selectable selectable in selectables)
         {
-            if (selectable == null || guideSelectableStates.ContainsKey(selectable))
+            if (selectable == null || guideSelectableStates.ContainsKey(selectable) ||
+                selectable.GetComponentInParent<EndTurnConfirmUI>(true) != null ||
+                selectable.GetComponentInParent<SettingsUIManager>(true) != null)
             {
                 continue;
             }

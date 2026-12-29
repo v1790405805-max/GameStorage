@@ -121,6 +121,7 @@ public class MonsterStateSnapshot
 [Serializable]
 public class TurnStartSnapshotData
 {
+    public BattleConditionManager.Progress battleProgress;
     // ==========================================
     // 【核心新增】快照里要存回合数
     // ==========================================
@@ -203,6 +204,7 @@ public class CombatStatsManager : MonoBehaviour
     public List<CardData> savedDiscardPile = new List<CardData>();
     public List<CardData> savedExhaustPile = new List<CardData>();
     public TurnStartSnapshotData savedTurnStartSnapshot;
+    public BattleConditionManager.Progress savedBattleProgress;
     public Vector2Int savedOrientation;
     public int savedSturdy;
     public int savedAttackBuff;
@@ -239,7 +241,9 @@ public class CombatStatsManager : MonoBehaviour
 
     public void InitializeCombatStats()
     {
-        currentHP = maxHP;
+        var run = RunDataManager.Instance;
+        if (run != null) maxHP = run.playerMaxHP;
+        currentHP = run != null ? run.playerCurrentHP : maxHP;
         currentEnergy = maxEnergy;
         currentActionPoint = maxActionPoint;
         currentArmor = 0;
@@ -477,7 +481,8 @@ public class CombatStatsManager : MonoBehaviour
 
         MonsterIdentityManager[] allMonsters = FindObjectsByType<MonsterIdentityManager>(FindObjectsSortMode.None);
 
-        if (savedSceneName.Contains("Map") || allMonsters.Length == 0)
+        var battle = BattleConditionManager.Instance;
+        if (battle == null || battle.HasWon)
         {
             hasSavedGame = false;
             savedMonsters.Clear();
@@ -551,6 +556,7 @@ public class CombatStatsManager : MonoBehaviour
             savedTurnStartSnapshot = null;
         }
 
+        savedBattleProgress = battle.CaptureProgress();
         hasSavedGame = true;
         Debug.Log("【CombatStatsManager】战斗快照打包完毕，安全退回主菜单。");
         SceneManager.LoadScene(mainMenuSceneName);

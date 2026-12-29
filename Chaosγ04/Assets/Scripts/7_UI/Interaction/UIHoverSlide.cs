@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using DG.Tweening; // 引入 DOTween 命名空间
 
@@ -30,8 +31,16 @@ public class UIHoverSlide : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     private Vector2 defaultAnchoredPos;
 
+    [Header("交互权限")]
+    [Tooltip("关联的交互控件，留空时自动查找。")]
+    [SerializeField] private Selectable targetSelectable;
+
+    private bool CanInteract() => !targetSelectable ||
+        (targetSelectable.isActiveAndEnabled && targetSelectable.IsInteractable());
+
     private void Awake()
     {
+        if (!targetSelectable) targetSelectable = GetComponent<Selectable>();
         if (targetRect == null)
             targetRect = GetComponent<RectTransform>();
 
@@ -39,36 +48,43 @@ public class UIHoverSlide : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             defaultAnchoredPos = targetRect.anchoredPosition;
     }
 
+    private Tween slideTween;
+    private bool isHovered;
+
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (targetRect == null) return;
-
-        // 打断未完成的补间，防止快速划过时抽搐
-        targetRect.DOKill();
-
-        targetRect.DOAnchorPos(defaultAnchoredPos + slideOffset, duration)
-            .SetEase(enterEase)
-            .SetUpdate(ignoreTimeScale);
+        if (!targetRect || !CanInteract()) return;
+        isHovered = true;
+        SlideTo(defaultAnchoredPos + slideOffset, enterEase);
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (targetRect == null) return;
-
-        targetRect.DOKill();
-
-        targetRect.DOAnchorPos(defaultAnchoredPos, duration)
-            .SetEase(exitEase)
-            .SetUpdate(ignoreTimeScale);
+        if (!isHovered) return;
+        if (!CanInteract()) { ResetSlideState(); return; }
+        isHovered = false;
+        SlideTo(defaultAnchoredPos, exitEase);
     }
 
-    private void OnDisable()
+    private void SlideTo(Vector2 position, Ease ease)
     {
-        // UI 被失活或切界面时安全收尾
-        if (targetRect != null)
-        {
-            targetRect.DOKill();
-            targetRect.anchoredPosition = defaultAnchoredPos;
-        }
+        slideTween?.Kill();
+        slideTween = targetRect.DOAnchorPos(position, duration)
+            .SetEase(ease).SetUpdate(ignoreTimeScale).OnKill(() => slideTween = null);
     }
+
+    private void LateUpdate()
+    {
+        if ((isHovered || slideTween != null) && !CanInteract()) ResetSlideState();
+    }
+
+    private void ResetSlideState()
+    {
+        if (!isHovered && slideTween == null) return;
+        isHovered = false;
+        slideTween?.Kill();
+        if (targetRect) targetRect.anchoredPosition = defaultAnchoredPos;
+    }
+
+    private void OnDisable() => ResetSlideState();
 }

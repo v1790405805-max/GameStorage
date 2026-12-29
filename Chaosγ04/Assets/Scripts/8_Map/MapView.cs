@@ -7,17 +7,13 @@ public class MapView : MonoBehaviour
 {
     [Header("核心引用")]
     public MapGenerator mapGenerator;
+    [SerializeField, InspectorName("章节标题")] private TMPro.TMP_Text chapterTitle;
+    [SerializeField, InspectorName("当前金币")] private TMPro.TMP_Text currencyText;
     public RectTransform contentPanel;
     public GameObject nodePrefab;
 
     [Tooltip("用于画线的预制体 (一个简单的白色 UI Image 即可)")]
     public GameObject linePrefab;
-
-    [Header("通关结算弹窗 (可选)")]
-    [Tooltip("如果你在大地图场景做了一个全屏通关结算弹窗，拖到这里；如果没有可留空")]
-    public GameObject victorySummaryPanel;
-    [Tooltip("通关弹窗里的重新开始/返回主菜单按钮")]
-    public Button restartRunButton;
 
     [Header("排布参数 (UI 坐标)")]
     public float horizontalSpacing = 150f;
@@ -36,78 +32,15 @@ public class MapView : MonoBehaviour
     public Sprite eventIcon;
     public Sprite bossIcon;
 
-    [Header("--- 场景跳转配置 (支持多场景组随机筛选) ---")]
-    [Tooltip("商店对应的场景名称")]
-    public string shopSceneName = "3_Shop_Scene";
-
-    [Tooltip("随机事件场景池（有多个事件场景时在此追加，生成时随机筛选）")]
-    public List<string> eventScenes = new List<string>() { "4_Event_Scene" };
-
-    [Tooltip("普通战斗地图池（若后期有多张小怪地图，全填在这里，随机抽取）")]
-    public List<string> minorEnemyScenes = new List<string>() { "2_Battle_Scene" };
-
-    [Tooltip("精英怪地图池（若有专属精英战地图填在这里）")]
-    public List<string> eliteEnemyScenes = new List<string>() { "2_Battle_Scene" };
-
-    [Tooltip("Boss 关地图池")]
-    public List<string> bossScenes = new List<string>() { "2_Battle_Scene" };
-
     private List<List<MapNode>> uiNodes = new List<List<MapNode>>();
     private List<GameObject> drawnLines = new List<GameObject>();
 
     private void Start()
     {
-        // ==========================================
-        // 【核心新增】：检测是否刚刚击败了 Boss 通关回来
-        // ==========================================
-        CheckBossVictorySummary();
-
-        if (mapGenerator != null && (mapGenerator.currentMapData == null || mapGenerator.currentMapData.floors.Count == 0))
-        {
-            mapGenerator.GenerateNewMap();
-        }
-
+        if (mapGenerator == null) return;
+        mapGenerator.EnsureMap();
         DrawMapUI();
         StartCoroutine(InstantCenterOnCurrentFloor());
-    }
-
-    /// <summary>
-    /// 处理打死 Boss 回到大地图后的通关结算流程
-    /// </summary>
-    private void CheckBossVictorySummary()
-    {
-        if (RunDataManager.Instance != null && RunDataManager.Instance.pendingVictorySummary)
-        {
-            // 消耗掉通关标记，防止下次反复触发
-            RunDataManager.Instance.pendingVictorySummary = false;
-
-            Debug.Log($"<color=yellow>【通关大获全胜！】总击杀数: {RunDataManager.Instance.totalKills}, 总造成伤害: {RunDataManager.Instance.totalDamageDealt}</color>");
-
-            // 如果你在大地图 Canvas 里拖了通关弹窗，就激活弹窗
-            if (victorySummaryPanel != null)
-            {
-                victorySummaryPanel.SetActive(true);
-
-                if (restartRunButton != null)
-                {
-                    restartRunButton.onClick.RemoveAllListeners();
-                    restartRunButton.onClick.AddListener(() =>
-                    {
-                        // 清理单局存档并回到主菜单或新开一局
-                        RunDataManager.Instance.ResetRunData();
-                        UnityEngine.SceneManagement.SceneManager.LoadScene("0_MainMenu_Scene");
-                    });
-                }
-            }
-        }
-        else
-        {
-            // 平常状态隐藏通关弹窗
-            if (victorySummaryPanel != null)
-            {
-                victorySummaryPanel.SetActive(false);
-            }
-        }
     }
 
     public void DrawMapUI()
@@ -121,7 +54,10 @@ public class MapView : MonoBehaviour
         uiNodes.Clear();
         drawnLines.Clear();
 
-        MapData data = mapGenerator.currentMapData;
+        GeneratedMap data = mapGenerator.currentMapData;
+        var run = RunDataManager.Instance;
+        if (chapterTitle != null) chapterTitle.text = data.chapterName;
+        if (currencyText != null) currencyText.text = run.currency.ToString();
 
         float requiredWidth = leftPadding + (data.floors.Count - 1) * horizontalSpacing + rightPadding;
         contentPanel.sizeDelta = new Vector2(requiredWidth, contentPanel.sizeDelta.y);
@@ -136,7 +72,7 @@ public class MapView : MonoBehaviour
                 MapNodeData nodeData = floorData.nodesInFloor[nodeIndex];
 
                 GameObject nodeObj = Instantiate(nodePrefab, contentPanel);
-                nodeObj.name = $"Node_F{floorIndex}_I{nodeIndex}";
+                nodeObj.name = nodeData.Id;
 
                 float xPos = leftPadding + (floorIndex * horizontalSpacing);
 
@@ -145,7 +81,7 @@ public class MapView : MonoBehaviour
                 float startY = -totalHeight / 2f;
                 float yPos = startY + (nodeIndex * verticalSpacing);
 
-                if (floorIndex > 0 && floorIndex < data.floors.Count - 1)
+                if (floorIndex < data.floors.Count - 1)
                 {
                     xPos += Random.Range(-randomOffset, randomOffset);
                     yPos += Random.Range(-randomOffset, randomOffset);
@@ -160,7 +96,7 @@ public class MapView : MonoBehaviour
                 if (mapNodeScript != null)
                 {
                     mapNodeScript.floorIndex = floorIndex;
-                    SetupNodeVisualAndTarget(mapNodeScript, nodeData.nodeType);
+                    SetupNodeVisualAndTarget(mapNodeScript, nodeData);
                     floorUINodes.Add(mapNodeScript);
                 }
             }
@@ -198,7 +134,7 @@ public class MapView : MonoBehaviour
 
     private void DrawConnectionsAndRefreshState()
     {
-        MapData data = mapGenerator.currentMapData;
+        GeneratedMap data = mapGenerator.currentMapData;
 
         for (int f = 0; f < data.floors.Count - 1; f++)
         {
@@ -261,87 +197,67 @@ public class MapView : MonoBehaviour
     {
         if (RunDataManager.Instance == null) return;
 
-        int currentFloor = RunDataManager.Instance.currentFloor;
-        List<string> availableNext = RunDataManager.Instance.availableNextNodeNames;
-        List<string> visited = RunDataManager.Instance.visitedNodeNames;
-
+        var run = RunDataManager.Instance;
         foreach (var floorNodes in uiNodes)
         {
             foreach (var node in floorNodes)
             {
-                string nodeName = node.gameObject.name;
-
-                node.isVisited = visited.Contains(nodeName);
-
-                if (currentFloor == -1)
-                {
-                    node.SetInteractable(node.floorIndex == 0);
-                }
-                else
-                {
-                    bool canClick = availableNext.Contains(nodeName) && !node.isVisited;
-                    node.SetInteractable(canClick);
-                }
+                node.isVisited = run.visitedNodeNames.Contains(node.Data.Id);
+                node.SetInteractable(run.CanEnterNode(node.Data));
             }
         }
     }
 
-    private void SetupNodeVisualAndTarget(MapNode nodeScript, MapNodeType type)
+    private void SetupNodeVisualAndTarget(MapNode nodeScript, MapNodeData data)
     {
+        nodeScript.Data = data;
+        MapNodeType type = data.nodeType;
         nodeScript.myNodeType = type;
-
         Image img = nodeScript.nodeIcon;
         SceneLoader loader = nodeScript.GetComponent<SceneLoader>();
         UnityEngine.UI.Text uiText = nodeScript.GetComponentInChildren<UnityEngine.UI.Text>();
         TMPro.TextMeshProUGUI tmpText = nodeScript.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
         string nodeNameText = "";
-        string targetScene = "2_Battle_Scene";
 
         switch (type)
         {
             case MapNodeType.MinorEnemy:
                 nodeNameText = "普通战斗";
                 if (img != null) img.sprite = minorEnemyIcon;
-                targetScene = GetRandomSceneFromList(minorEnemyScenes, "2_Battle_Scene");
                 break;
 
             case MapNodeType.EliteEnemy:
                 nodeNameText = "精英战斗";
                 if (img != null) img.sprite = eliteEnemyIcon;
-                targetScene = GetRandomSceneFromList(eliteEnemyScenes, "2_Battle_Scene");
                 break;
 
             case MapNodeType.Shop:
                 nodeNameText = "商店";
                 if (img != null) img.sprite = shopIcon;
-                targetScene = shopSceneName;
                 break;
 
             case MapNodeType.Event:
-                if (nodeScript.floorIndex == 0)
-                {
-                    nodeNameText = "起点";
-                }
-                else
-                {
-                    nodeNameText = "未知事件";
-                }
+                nodeNameText = "未知事件";
                 if (img != null) img.sprite = eventIcon;
-                targetScene = GetRandomSceneFromList(eventScenes, "4_Event_Scene");
                 break;
 
             case MapNodeType.Boss:
                 nodeNameText = "BOSS战";
                 if (img != null) img.sprite = bossIcon;
-                targetScene = GetRandomSceneFromList(bossScenes, "2_Battle_Scene");
                 break;
         }
 
         if (loader != null)
         {
-            loader.targetSceneName = targetScene;
+            loader.targetSceneName = data.targetSceneName;
         }
+
+        if (RunDataManager.Instance != null && RunDataManager.Instance.visitedNodeNames.Contains(data.Id))
+            nodeNameText = "已完成";
+        else if (string.IsNullOrWhiteSpace(data.targetSceneName) ||
+                 !Application.CanStreamedLevelBeLoaded(data.targetSceneName))
+            nodeNameText = "仅供预览";
 
         if (uiText != null)
         {
@@ -351,18 +267,5 @@ public class MapView : MonoBehaviour
         {
             tmpText.text = nodeNameText;
         }
-    }
-
-    private string GetRandomSceneFromList(List<string> sceneList, string fallbackScene)
-    {
-        if (sceneList != null && sceneList.Count > 0)
-        {
-            int randIndex = Random.Range(0, sceneList.Count);
-            if (!string.IsNullOrEmpty(sceneList[randIndex]))
-            {
-                return sceneList[randIndex];
-            }
-        }
-        return fallbackScene;
     }
 }

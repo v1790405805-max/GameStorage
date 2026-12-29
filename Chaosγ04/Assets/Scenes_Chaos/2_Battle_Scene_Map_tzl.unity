@@ -26553,7 +26553,8 @@ MonoBehaviour:
   guideCellLayer: 10
   guideCompletionDelay: 0.15
   blockOtherSelectables: 1
-  allowedSelectables: []
+  allowedSelectables:
+  - {fileID: 1251796924592012358}
   allowOrientationButtons: 1
   blockDefaultWorldInspectors: 1
   additionalInputsToBlock: []
@@ -194224,16 +194225,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 2100000, guid: 9560f8f009ac58b4c82efaa8e6f11009, type: 2}
-  m_Color: {r: 0.7764706, g: 0.9137255, b: 0.9019608, a: 0}
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.22, g: 0.95, b: 0.9, a: 0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ce31d546398c3a94d9e8cb8818d0ee5a, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -195604,10 +195605,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ButtonHoverEffect
   glowImage: {fileID: 6017942423103824721}
   hoverParticles: {fileID: 0}
-  glowColor: {r: 0.5764209, g: 0.91194963, b: 0.80886555, a: 1}
+  glowColor: {r: 0.22, g: 0.95, b: 0.9, a: 1}
   breatheSpeed: 2.1
-  minAlpha: 0.3
-  maxAlpha: 1
+  minAlpha: 0.09
+  maxAlpha: 0.18
   fadeSpeed: 10
 --- !u!222 &1462785643821281501
 CanvasRenderer:
@@ -196992,7 +196993,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 3288249843525521870}
-        m_TargetAssemblyTypeName: PileViewerUI, Assembly-CSharp
+        m_TargetAssemblyTypeName: CardPileViewerUI, Assembly-CSharp
         m_MethodName: HidePile
         m_Mode: 1
         m_Arguments:
@@ -197045,7 +197046,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 12 CARDS
+  m_text: 0 CARDS
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 10c74af2e4922c849ab12f0816568cdd, type: 2}
   m_sharedMaterial: {fileID: -1252870000079027837, guid: 10c74af2e4922c849ab12f0816568cdd, type: 2}
@@ -199578,11 +199579,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1d401f94f03efe348a2a684a19313362, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PileViewerUI
+  m_EditorClassIdentifier: Assembly-CSharp::CardPileViewerUI
   popupPanel: {fileID: 3091743376001945255}
   titleText: {fileID: 7470743211331083736}
   contentParent: {fileID: 5931100304382975404}
-  cardPrefab: {fileID: 3239908572424029979, guid: 533207874933f8a438f5a4b866c6aa5e, type: 3}
+  cardPrefab: {fileID: 3239908572424029979, guid: fc6899f3cfcb51241bc29f24d71dfb56, type: 3}
   cardDisplayScale: 1.15
   defaultCardSize: {x: 180, y: 300}
 --- !u!1 &3289227765267155343
@@ -203041,16 +203042,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 2100000, guid: 9560f8f009ac58b4c82efaa8e6f11009, type: 2}
-  m_Color: {r: 0.7764706, g: 0.9137255, b: 0.9019608, a: 0}
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.22, g: 0.95, b: 0.9, a: 0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ce31d546398c3a94d9e8cb8818d0ee5a, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -203170,11 +203171,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GlobalDeckViewerUI
   panelRoot: {fileID: 9174889293193760122}
   cardContentParent: {fileID: 109900314941299636}
-  cardPrefab: {fileID: 3239908572424029979, guid: 533207874933f8a438f5a4b866c6aa5e, type: 3}
+  cardPrefab: {fileID: 3239908572424029979, guid: fc6899f3cfcb51241bc29f24d71dfb56, type: 3}
   titleText: {fileID: 7974541974438532659}
   closeButton: {fileID: 1251796924592012358}
   openDeckButton: {fileID: 5791701111898536506}
   cardDisplayScale: 1.15
+  deckCountText: {fileID: 2085627854261767172}
 --- !u!222 &4963394376919621652
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -204575,7 +204577,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7ea0e707d64280040bd2433b308ea928, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BattleUIManager
+  m_EditorClassIdentifier: Assembly-CSharp::CardPileAndEnergyUI
   drawPileText: {fileID: 1186314595215836545}
   discardPileText: {fileID: 3793167637955982454}
   drawPileHoverEffect: {fileID: 4295534827402824761}
@@ -205049,16 +205051,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1a641f740daf5ab438255b75d6f4de66, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MapInspector
+  m_EditorClassIdentifier: Assembly-CSharp::BattleCameraController
   gridManager: {fileID: 1996419300}
   playerMoveController: {fileID: 1860863964}
   handArea: {fileID: 7477115208717285649}
   handCollapsedTarget: {fileID: 8554212456906661889}
   collapsedCardSpacing: -140
   collapsedHandScale: 0.95
-  mapShortcutKey: 1
   battleCameraSize: 5
-  mapInspectCameraSize: 4.5
+  overviewCameraSize: 4.5
   enableBounds: 1
   boundsCenter: {fileID: 0}
   minX: -5
@@ -205066,8 +205067,8 @@ MonoBehaviour:
   minY: -5
   maxY: 5
   scrollZoomSensitivity: 200
-  minMapOrthoSize: 1.5
-  maxMapOrthoSize: 6
+  minOrthoSize: 1.5
+  maxOrthoSize: 6
   keyboardPanSpeed: 600
   battleFocusTarget: {fileID: 0}
   focusPlayerOnSceneEnter: 1
@@ -205091,16 +205092,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 2100000, guid: 9560f8f009ac58b4c82efaa8e6f11009, type: 2}
-  m_Color: {r: 0.7764706, g: 0.9137255, b: 0.9019608, a: 0}
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.22, g: 0.95, b: 0.9, a: 0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ce31d546398c3a94d9e8cb8818d0ee5a, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -205948,10 +205949,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ButtonHoverEffect
   glowImage: {fileID: 806648445142907144}
   hoverParticles: {fileID: 0}
-  glowColor: {r: 0.5764209, g: 0.91194963, b: 0.80886555, a: 1}
+  glowColor: {r: 0.22, g: 0.95, b: 0.9, a: 1}
   breatheSpeed: 2.1
-  minAlpha: 0.3
-  maxAlpha: 1
+  minAlpha: 0.09
+  maxAlpha: 0.18
   fadeSpeed: 10
 --- !u!114 &6387326053288945873
 MonoBehaviour:
@@ -208076,10 +208077,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ButtonHoverEffect
   glowImage: {fileID: 4839352855282645638}
   hoverParticles: {fileID: 0}
-  glowColor: {r: 0.5764706, g: 0.9137255, b: 0.80784315, a: 1}
+  glowColor: {r: 0.22, g: 0.95, b: 0.9, a: 1}
   breatheSpeed: 2.1
-  minAlpha: 0.3
-  maxAlpha: 1
+  minAlpha: 0.09
+  maxAlpha: 0.18
   fadeSpeed: 10
 --- !u!222 &7482626936468088578
 CanvasRenderer:
@@ -209000,7 +209001,7 @@ CanvasGroup:
   m_GameObject: {fileID: 9174889293193760122}
   m_Enabled: 1
   m_Alpha: 1
-  m_Interactable: 0
+  m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 1
 --- !u!222 &7825384173488617184
@@ -211046,7 +211047,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 2 RELICS
+  m_text: 0 EQUIPS
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 10c74af2e4922c849ab12f0816568cdd, type: 2}
   m_sharedMaterial: {fileID: -1252870000079027837, guid: 10c74af2e4922c849ab12f0816568cdd, type: 2}

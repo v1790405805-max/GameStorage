@@ -6,34 +6,33 @@ using DG.Tweening;
 using System.Collections;
 
 [DefaultExecutionOrder(100)]
-public class MapInspector : MonoBehaviour
+public class BattleCameraController : MonoBehaviour
 {
-    public static MapInspector Instance { get; private set; }
+    public static BattleCameraController Instance { get; private set; }
 
-    [Header("--- 1. 地图系统与Player引用 ---")]
+    [Header("--- 1. 战斗视角与Player引用 ---")]
     [Tooltip("格子管理器，用于查询玩家所在格和格子层级。留空时会在场景中自动查找。")]
     [SerializeField] private GridManager gridManager;
-    [Tooltip("玩家移动控制器，用于获取玩家位置、移动状态并处理地图焦点。留空时会在场景中自动查找。")]
+    [Tooltip("玩家移动控制器，用于获取玩家位置、移动状态并处理镜头焦点。留空时会在场景中自动查找。")]
     [SerializeField] private PlayerMoveController playerMoveController;
 
 
     [Header("--- 2. 手牌缩放动画参数 ---")]
-    [Tooltip("地图模式下需要收缩的手牌区域。")]
+    [Tooltip("总览视角下需要收缩的手牌区域。")]
     public RectTransform handArea;
-    [Tooltip("地图模式下手牌区域移动到的目标位置。")]
+    [Tooltip("总览视角下手牌区域移动到的目标位置。")]
     public Transform handCollapsedTarget;
-    [Tooltip("地图模式下手牌卡片的间距。")]
+    [Tooltip("总览视角下手牌卡片的间距。")]
     public float collapsedCardSpacing = -140f;
-    [Tooltip("地图模式下手牌缩小的比例 (默认不缩小，即为 1)")]
+    [Tooltip("总览视角下手牌缩小的比例 (默认不缩小，即为 1)")]
     public float collapsedHandScale = 1f;
 
     [Header("--- 3. 相机缩放参数 (正交相机) ---")]
-    [Tooltip("切换地图模式的快捷键，默认为空格键。")]
-    public Key mapShortcutKey = Key.Space;
-    [Tooltip("战斗模式下相机的正交尺寸，数值越大视野越广。")]
+    [Tooltip("常规视角下相机的正交尺寸，数值越大视野越广。")]
     public float battleCameraSize = 5f;
-    [Tooltip("地图模式下的相机正交尺寸，数值越大视野越广。")]
-    public float mapInspectCameraSize = 4.5f;
+    [Tooltip("总览视角下的相机正交尺寸，数值越大视野越广。")]
+    [UnityEngine.Serialization.FormerlySerializedAs("mapInspectCameraSize")]
+    public float overviewCameraSize = 4.5f;
 
     [Header("--- 4. 相机拖拽边界设置 ---")]
     [Tooltip("是否限制相机在自身 XY 平面内的移动范围。")]
@@ -49,18 +48,20 @@ public class MapInspector : MonoBehaviour
     [Tooltip("相对边界中心，沿相机自身 up 方向（屏幕上下）的最大偏移。")]
     public float maxY = 30f;
 
-    [Header("--- 5. 地图移动灵敏度及缩放大小限制参数 ---")]
+    [Header("--- 5. 视角移动灵敏度及缩放大小限制参数 ---")]
     [Tooltip("滚轮缩放灵敏度，数值越大缩放速度越快。")]
     public float scrollZoomSensitivity = 2f;
     [Tooltip("滚轮缩放允许的最小正交尺寸。")]
-    public float minMapOrthoSize = 3f;
+    [UnityEngine.Serialization.FormerlySerializedAs("minMapOrthoSize")]
+    public float minOrthoSize = 3f;
     [Tooltip("滚轮缩放允许的最大正交尺寸。")]
-    public float maxMapOrthoSize = 15f;
-    [Tooltip("WASD 平移视角的速度（每秒等效拖动的屏幕像素数，与中键拖拽使用同一套投影逻辑）")]
+    [UnityEngine.Serialization.FormerlySerializedAs("maxMapOrthoSize")]
+    public float maxOrthoSize = 15f;
+    [Tooltip("方向键位 平移视角的速度（每秒等效拖动的屏幕像素数，与视角拖拽使用同一套投影逻辑）")]
     public float keyboardPanSpeed = 600f;
 
     [Header("--- 6. 镜头焦点参数 ---")]
-    [Tooltip("退出地图模式时相机聚焦的目标。留空时只恢复正交尺寸，不改变焦点。")]
+    [Tooltip("退出总览视角时相机聚焦的目标。留空时只恢复正交尺寸，不改变焦点。")]
     public Transform battleFocusTarget;
 
     [Header("--- 7. 进入场景自动聚焦 ---")]
@@ -71,7 +72,7 @@ public class MapInspector : MonoBehaviour
     // 内部状态缓存
     private Vector2 originalHandPos;
     private Vector3 originalHandScale;
-    private bool isMapMode = false;
+    private bool isOverviewMode = false;
     private Vector3 dragOrigin;
     private bool isMoveFollowActive = false;
     private bool wasManualMoveInProgress = false;
@@ -120,7 +121,7 @@ public class MapInspector : MonoBehaviour
     {
         EnsureBoundsOrigin();
 
-        // MapInspector 的执行顺序为 100，此时玩家和回合系统已完成 Start 初始化。
+        // BattleCameraController 的执行顺序为 100，此时玩家和回合系统已完成 Start 初始化。
         if (focusPlayerOnSceneEnter)
         {
             FocusOnPlayerCell(0f);
@@ -152,40 +153,40 @@ public class MapInspector : MonoBehaviour
 
     void Update()
     {
-        if (IsCounterCameraLocked())
+        if (KeyBindingManager.Blocked || IsCounterCameraLocked())
         {
+            hasDragOrigin = false;
             return;
         }
 
-        bool canUseManualMapToggle = CanUseManualMapToggle();
-        if (canUseManualMapToggle &&
-            Keyboard.current != null &&
-            Keyboard.current[mapShortcutKey].wasPressedThisFrame)
+        bool canToggleOverview = CanToggleOverview();
+        if (canToggleOverview &&
+            KeyBindingManager.Pressed(GameAction.ToggleOverview))
         {
-            ToggleMapMode();
+            ToggleOverviewMode();
             return;
         }
 
-        if (canUseManualMapToggle && TryRestoreBattleModeFromHandAreaClick())
+        if (canToggleOverview && TryRestoreNormalViewFromHandAreaClick())
         {
             return;
         }
 
         HandleCameraDrag();
         HandleKeyboardPan();
-        HandleMapScrollZoom();
+        HandleCameraZoom();
         HandleLeftClickToFocus();
     }
 
-    private static bool CanUseManualMapToggle()
+    private static bool CanToggleOverview()
     {
         return TurnManager.Instance == null ||
                TurnManager.Instance.CurrentTurn == TurnState.Player;
     }
 
-    private bool TryRestoreBattleModeFromHandAreaClick()
+    private bool TryRestoreNormalViewFromHandAreaClick()
     {
-        if (!isMapMode || Mouse.current == null || handArea == null)
+        if (!isOverviewMode || Mouse.current == null || handArea == null)
         {
             return false;
         }
@@ -196,7 +197,7 @@ public class MapInspector : MonoBehaviour
             return false;
         }
 
-        SetMapMode(false);
+        SetOverviewMode(false);
         return true;
     }
 
@@ -311,7 +312,7 @@ public class MapInspector : MonoBehaviour
         // that frame's movement handling so moving the camera cannot change the release cell.
         if (!Mouse.current.leftButton.wasReleasedThisFrame) return;
 
-        if (playerMoveController != null && playerMoveController.ConsumeMapFocusSuppression())
+        if (playerMoveController != null && playerMoveController.ConsumeCameraFocusSuppression())
         {
             return;
         }
@@ -333,7 +334,7 @@ public class MapInspector : MonoBehaviour
             return;
         }
 
-        if (playerMoveController != null && !playerMoveController.ShouldAllowMapFocus)
+        if (playerMoveController != null && !playerMoveController.ShouldAllowCameraFocus)
         {
             return;
         }
@@ -344,7 +345,7 @@ public class MapInspector : MonoBehaviour
 
         if (!Physics.Raycast(clickRay, out RaycastHit hit, 1000f, focusLayerMask))
         {
-            Debug.Log("[MapInspector] Left click ignored: ray did not hit a cell.");
+            Debug.Log("[BattleCameraController] Left click ignored: ray did not hit a cell.");
             return;
         }
 
@@ -354,13 +355,13 @@ public class MapInspector : MonoBehaviour
 
         if (hitCell == null)
         {
-            Debug.Log("[MapInspector] Left click ignored: hit collider is not a grid cell.");
+            Debug.Log("[BattleCameraController] Left click ignored: hit collider is not a grid cell.");
             return;
         }
 
         if (!hitCell.IsPlayerInside && !hitCell.HasMonsterInside)
         {
-            Debug.Log("[MapInspector] Left click ignored: hit cell has no character inside.");
+            Debug.Log("[BattleCameraController] Left click ignored: hit cell has no character inside.");
             return;
         }
 
@@ -510,23 +511,25 @@ public class MapInspector : MonoBehaviour
         wasManualMoveInProgress = false;
     }
 
+    private bool hasDragOrigin;
+
     private void HandleCameraDrag()
     {
-        if (Mouse.current == null || mainCamera == null) return;
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        if (Mouse.current == null || mainCamera == null || !KeyBindingManager.Held(GameAction.CameraDrag) ||
+            (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
+        {
+            hasDragOrigin = false;
+            return;
+        }
 
-        // 注意：目前拖拽使用的是中键 (middleButton)。如果你希望改成鼠标左键拖拽，可以顺便在这里调整。
-        if (Mouse.current.middleButton.wasPressedThisFrame)
+        if (!hasDragOrigin || KeyBindingManager.Pressed(GameAction.CameraDrag))
         {
             ClearMoveFollowFocus();
             mainCamera.transform.DOKill();
-            if (TryGetGroundPoint(Mouse.current.position.ReadValue(), out Vector3 pressPoint))
-            {
-                dragOrigin = pressPoint;
-            }
+            hasDragOrigin = TryGetGroundPoint(Mouse.current.position.ReadValue(), out dragOrigin);
         }
 
-        if (Mouse.current.middleButton.isPressed)
+        if (hasDragOrigin)
         {
             if (TryGetGroundPoint(Mouse.current.position.ReadValue(), out Vector3 currentPos))
             {
@@ -537,18 +540,18 @@ public class MapInspector : MonoBehaviour
     }
 
     /// <summary>
-    /// 处理键盘 WASD 平移视角：与中键拖拽保持完全一致的逻辑（同一套地面投影换算 + 相同的边界限制）。
+    /// 处理键盘 方向键位 平移视角：与视角拖拽保持完全一致的逻辑（同一套地面投影换算 + 相同的边界限制）。
     /// </summary>
     private void HandleKeyboardPan()
     {
-        if (Keyboard.current == null || mainCamera == null) return;
+        if (mainCamera == null) return;
 
         float horizontal = 0f;
         float vertical = 0f;
-        if (Keyboard.current.aKey.isPressed) horizontal -= 1f;
-        if (Keyboard.current.dKey.isPressed) horizontal += 1f;
-        if (Keyboard.current.sKey.isPressed) vertical -= 1f;
-        if (Keyboard.current.wKey.isPressed) vertical += 1f;
+        if (KeyBindingManager.Held(GameAction.CameraLeft)) horizontal -= 1f;
+        if (KeyBindingManager.Held(GameAction.CameraRight)) horizontal += 1f;
+        if (KeyBindingManager.Held(GameAction.CameraDown)) vertical -= 1f;
+        if (KeyBindingManager.Held(GameAction.CameraUp)) vertical += 1f;
 
         if (Mathf.Approximately(horizontal, 0f) && Mathf.Approximately(vertical, 0f)) return;
 
@@ -582,7 +585,7 @@ public class MapInspector : MonoBehaviour
         return true;
     }
 
-    private void HandleMapScrollZoom()
+    private void HandleCameraZoom()
     {
         if (Mouse.current == null || mainCamera == null) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -601,7 +604,7 @@ public class MapInspector : MonoBehaviour
                 Vector3 worldPosBefore = rayBefore.GetPoint(enterBefore);
 
                 float targetSize = mainCamera.orthographicSize - (scrollValue * 0.001f * scrollZoomSensitivity);
-                mainCamera.orthographicSize = Mathf.Clamp(targetSize, minMapOrthoSize, maxMapOrthoSize);
+                mainCamera.orthographicSize = Mathf.Clamp(targetSize, minOrthoSize, maxOrthoSize);
 
                 Ray rayAfter = mainCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
                 if (groundPlane.Raycast(rayAfter, out float enterAfter))
@@ -686,23 +689,23 @@ public class MapInspector : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    // 地图模式切换
+    // 总览视角切换
     // ------------------------------------------------------------------
 
-    public void ToggleMapMode()
+    public void ToggleOverviewMode()
     {
-        if (!CanUseManualMapToggle())
+        if (!CanToggleOverview())
         {
             return;
         }
 
-        SetMapMode(!isMapMode);
+        SetOverviewMode(!isOverviewMode);
     }
 
-    public void SetMapMode(bool enableMap)
+    public void SetOverviewMode(bool enableOverview)
     {
-        if (isMapMode == enableMap) return;
-        isMapMode = enableMap;
+        if (isOverviewMode == enableOverview) return;
+        isOverviewMode = enableOverview;
         ClearMoveFollowFocus();
 
         EnsureUICached();
@@ -712,7 +715,7 @@ public class MapInspector : MonoBehaviour
         handPositionTween = null;
         if (mainCamera != null) { mainCamera.DOKill(); mainCamera.transform.DOKill(); }
 
-        if (isMapMode)
+        if (isOverviewMode)
         {
             if (handArea != null && handCollapsedTarget != null)
             {
@@ -728,7 +731,7 @@ public class MapInspector : MonoBehaviour
                 }
             }
 
-            if (mainCamera != null) mainCamera.DOOrthoSize(mapInspectCameraSize, 0.4f).SetEase(Ease.OutCubic);
+            if (mainCamera != null) mainCamera.DOOrthoSize(overviewCameraSize, 0.4f).SetEase(Ease.OutCubic);
         }
         else
         {
@@ -762,12 +765,12 @@ public class MapInspector : MonoBehaviour
     }
 
     /// <summary>
-    /// 确保手牌区处于战斗模式，并等待其位置动画完成。
-    /// 供回合换牌动画在启动前调用，避免动画层使用地图模式下的旧坐标。
+    /// 确保手牌区处于常规视角，并等待其位置动画完成。
+    /// 供回合换牌动画在启动前调用，避免动画层使用总览视角下的旧坐标。
     /// </summary>
-    public IEnumerator RestoreHandToBattleMode()
+    public IEnumerator RestoreHandToNormalView()
     {
-        SetMapMode(false);
+        SetOverviewMode(false);
 
         Tweener activePositionTween = handPositionTween;
         if (activePositionTween != null && activePositionTween.IsActive())
@@ -777,7 +780,7 @@ public class MapInspector : MonoBehaviour
     }
 
     /// <summary>
-    /// 将地图模式目标点的世界坐标转换为手牌区域在父 Canvas 下的锚点坐标。
+    /// 将总览视角目标点的世界坐标转换为手牌区域在父 Canvas 下的锚点坐标。
     /// 避免敌方回合移动相机时，世界坐标补间导致手牌偏移到屏幕外。
     /// </summary>
     private Vector2 GetCollapsedHandAnchoredPosition()

@@ -30,24 +30,18 @@ public class MainMenuUI : MonoBehaviour
         }
         else
         {
-            Debug.Log("开启新游戏，初始化全局资产与大地图...");
+            Debug.Log("开启新游戏，初始化本局数据...");
 
-            // 1. 初始化战斗属性管理器
-            if (CombatStatsManager.Instance != null)
+            var run = RunDataManager.Instance;
+            if (run == null)
             {
-                CombatStatsManager.Instance.InitializeCombatStats();
+                Debug.LogError("主菜单缺少 RunDataManager");
+                return;
             }
-
-            // 2. 【核心修复 2】彻底重置并初始化本局游戏的 Run 级资产
-            if (RunDataManager.Instance != null)
-            {
-                // 使用 ResetRunData() 而不是仅仅 InitializeRunDeck()
-                // 这样不仅会发放初始卡牌，还会把大地图的旧图纸销毁、进度清零！
-                RunDataManager.Instance.ResetRunData();
-            }
-
-            // 3. 跳转到大地图或第一层级
-            SceneManager.LoadScene("1_Map_Scene");
+            run.ResetRunData();
+            CombatStatsManager.Instance?.InitializeCombatStats();
+            run.currentNodeType = MapNodeType.MinorEnemy;
+            SceneManager.LoadScene(MapGenerator.TutorialScene);
         }
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using DG.Tweening;
 
@@ -41,6 +42,10 @@ public class CardPileHoverEffect : MonoBehaviour,
     [Tooltip("过渡动画时长（秒）")]
     [SerializeField] private float tweenDuration = 0.22f;
 
+    private Vector3 floatOriginScale;
+    private Tween pressTween;
+    private bool isPressed;
+    private int runningTweens;
     private Vector2 floatOriginPos;
     private Vector2 leftCardOriginPos;
     private Vector2 rightCardOriginPos;
@@ -52,10 +57,22 @@ public class CardPileHoverEffect : MonoBehaviour,
     private bool isHovered = false;
     private bool isHoldOpen = false; // 是否因查看弹窗被锁定在展开状态
 
+    [Header("交互权限")]
+    [Tooltip("关联的交互控件，留空时自动查找。")]
+    [SerializeField] private Selectable targetSelectable;
+
+    private bool CanInteract() => !targetSelectable ||
+        (targetSelectable.isActiveAndEnabled && targetSelectable.IsInteractable());
+
     private void Awake()
     {
+        if (!targetSelectable) targetSelectable = GetComponent<Selectable>();
+        if (!targetSelectable) targetSelectable = GetComponentInChildren<Button>(true);
         if (floatingContainer != null)
+        {
             floatOriginPos = floatingContainer.anchoredPosition;
+            floatOriginScale = floatingContainer.localScale;
+        }
 
         if (cardBackLeft != null)
         {
@@ -81,6 +98,8 @@ public class CardPileHoverEffect : MonoBehaviour,
     /// </summary>
     public void SetHoldOpen(bool hold)
     {
+        if (!isActiveAndEnabled || !CanInteract()) { ResetPileState(); return; }
+        if (isHoldOpen == hold) return;
         isHoldOpen = hold;
 
         if (isHoldOpen)
@@ -99,12 +118,15 @@ public class CardPileHoverEffect : MonoBehaviour,
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (!CanInteract()) return;
         isHovered = true;
         DoOpenAnimation();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
+        if (!isHovered) return;
+        if (!CanInteract()) { ResetPileState(); return; }
         isHovered = false;
 
         // 如果弹窗还在打开状态，移开鼠标绝不收拢
@@ -120,33 +142,33 @@ public class CardPileHoverEffect : MonoBehaviour,
         // 1. 主体向上浮起
         if (floatingContainer != null)
         {
-            floatingContainer.DOAnchorPosY(floatOriginPos.y + floatHeight, tweenDuration)
-                .SetEase(Ease.OutBack, 1.2f);
+            Track(floatingContainer.DOAnchorPosY(floatOriginPos.y + floatHeight, tweenDuration)
+                .SetEase(Ease.OutBack, 1.2f));
         }
 
         // 2. 两侧扇形展开
         if (cardBackLeft != null)
         {
-            cardBackLeft.DOAnchorPosX(leftCardOriginPos.x - fanSpreadX, tweenDuration).SetEase(Ease.OutCubic);
-            cardBackLeft.DOLocalRotate(new Vector3(0, 0, fanRotateAngle), tweenDuration).SetEase(Ease.OutCubic);
+            Track(cardBackLeft.DOAnchorPosX(leftCardOriginPos.x - fanSpreadX, tweenDuration).SetEase(Ease.OutCubic));
+            Track(cardBackLeft.DOLocalRotate(new Vector3(0, 0, fanRotateAngle), tweenDuration).SetEase(Ease.OutCubic));
         }
 
         if (cardBackRight != null)
         {
-            cardBackRight.DOAnchorPosX(rightCardOriginPos.x + fanSpreadX, tweenDuration).SetEase(Ease.OutCubic);
-            cardBackRight.DOLocalRotate(new Vector3(0, 0, -fanRotateAngle), tweenDuration).SetEase(Ease.OutCubic);
+            Track(cardBackRight.DOAnchorPosX(rightCardOriginPos.x + fanSpreadX, tweenDuration).SetEase(Ease.OutCubic));
+            Track(cardBackRight.DOLocalRotate(new Vector3(0, 0, -fanRotateAngle), tweenDuration).SetEase(Ease.OutCubic));
         }
 
         // 3. 底座立体收缩
         if (baseSlot != null)
         {
-            baseSlot.DOScale(baseSlotOriginScale * 0.92f, tweenDuration).SetEase(Ease.OutCubic);
+            Track(baseSlot.DOScale(baseSlotOriginScale * 0.92f, tweenDuration).SetEase(Ease.OutCubic));
         }
 
         // 4. 数字徽章微弹
         if (countBadge != null)
         {
-            countBadge.DOScale(badgeOriginScale * 1.15f, tweenDuration).SetEase(Ease.OutBack, 1.8f);
+            Track(countBadge.DOScale(badgeOriginScale * 1.15f, tweenDuration).SetEase(Ease.OutBack, 1.8f));
         }
     }
 
@@ -155,56 +177,89 @@ public class CardPileHoverEffect : MonoBehaviour,
         KillAllTweens();
 
         if (floatingContainer != null)
-            floatingContainer.DOAnchorPosY(floatOriginPos.y, tweenDuration).SetEase(Ease.OutCubic);
+            Track(floatingContainer.DOAnchorPosY(floatOriginPos.y, tweenDuration).SetEase(Ease.OutCubic));
 
         if (cardBackLeft != null)
         {
-            cardBackLeft.DOAnchorPosX(leftCardOriginPos.x, tweenDuration).SetEase(Ease.OutCubic);
-            cardBackLeft.DOLocalRotate(leftCardOriginRot, tweenDuration).SetEase(Ease.OutCubic);
+            Track(cardBackLeft.DOAnchorPosX(leftCardOriginPos.x, tweenDuration).SetEase(Ease.OutCubic));
+            Track(cardBackLeft.DOLocalRotate(leftCardOriginRot, tweenDuration).SetEase(Ease.OutCubic));
         }
 
         if (cardBackRight != null)
         {
-            cardBackRight.DOAnchorPosX(rightCardOriginPos.x, tweenDuration).SetEase(Ease.OutCubic);
-            cardBackRight.DOLocalRotate(rightCardOriginRot, tweenDuration).SetEase(Ease.OutCubic);
+            Track(cardBackRight.DOAnchorPosX(rightCardOriginPos.x, tweenDuration).SetEase(Ease.OutCubic));
+            Track(cardBackRight.DOLocalRotate(rightCardOriginRot, tweenDuration).SetEase(Ease.OutCubic));
         }
 
         if (baseSlot != null)
-            baseSlot.DOScale(baseSlotOriginScale, tweenDuration).SetEase(Ease.OutCubic);
+            Track(baseSlot.DOScale(baseSlotOriginScale, tweenDuration).SetEase(Ease.OutCubic));
 
         if (countBadge != null)
-            countBadge.DOScale(badgeOriginScale, tweenDuration).SetEase(Ease.OutCubic);
+            Track(countBadge.DOScale(badgeOriginScale, tweenDuration).SetEase(Ease.OutCubic));
     }
 
-    public void OnPointerDown(PointerEventData eventData)
+    private void Track(Tween tween)
     {
-        if (floatingContainer != null)
-        {
-            floatingContainer.DOKill();
-            floatingContainer.DOScale(0.92f, 0.1f).SetEase(Ease.OutQuad);
-        }
-    }
-
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        if (floatingContainer != null)
-        {
-            floatingContainer.DOKill();
-            floatingContainer.DOScale(1f, 0.15f).SetEase(Ease.OutBack);
-        }
+        runningTweens++;
+        tween.SetId(this).OnKill(() => runningTweens--);
     }
 
     private void KillAllTweens()
     {
-        if (floatingContainer != null) floatingContainer.DOKill();
-        if (cardBackLeft != null) cardBackLeft.DOKill();
-        if (cardBackRight != null) cardBackRight.DOKill();
-        if (baseSlot != null) baseSlot.DOKill();
-        if (countBadge != null) countBadge.DOKill();
+        if (runningTweens > 0) DOTween.Kill(this);
     }
 
-    private void OnDisable()
+    public void OnPointerDown(PointerEventData eventData)
     {
-        KillAllTweens();
+        if (!floatingContainer || !CanInteract()) return;
+        isPressed = true;
+        pressTween?.Kill();
+        pressTween = floatingContainer.DOScale(floatOriginScale * 0.92f, 0.1f)
+            .SetEase(Ease.OutQuad).OnKill(() => pressTween = null);
     }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        if (!isPressed) return;
+        if (!CanInteract()) { ResetPileState(); return; }
+        isPressed = false;
+        pressTween?.Kill();
+        pressTween = floatingContainer.DOScale(floatOriginScale, 0.15f)
+            .SetEase(Ease.OutBack).OnKill(() => pressTween = null);
+    }
+
+    private bool HasFeedback => isHovered || isHoldOpen || isPressed ||
+        pressTween != null || runningTweens > 0;
+
+    private void LateUpdate()
+    {
+        if (HasFeedback && !CanInteract()) ResetPileState();
+    }
+
+    private void ResetPileState()
+    {
+        if (!HasFeedback) return;
+        isHovered = isHoldOpen = isPressed = false;
+        KillAllTweens();
+        pressTween?.Kill();
+        if (floatingContainer)
+        {
+            floatingContainer.anchoredPosition = floatOriginPos;
+            floatingContainer.localScale = floatOriginScale;
+        }
+        if (cardBackLeft)
+        {
+            cardBackLeft.anchoredPosition = leftCardOriginPos;
+            cardBackLeft.localEulerAngles = leftCardOriginRot;
+        }
+        if (cardBackRight)
+        {
+            cardBackRight.anchoredPosition = rightCardOriginPos;
+            cardBackRight.localEulerAngles = rightCardOriginRot;
+        }
+        if (baseSlot) baseSlot.localScale = baseSlotOriginScale;
+        if (countBadge) countBadge.localScale = badgeOriginScale;
+    }
+
+    private void OnDisable() => ResetPileState();
 }

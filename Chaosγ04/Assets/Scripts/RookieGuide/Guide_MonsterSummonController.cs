@@ -50,6 +50,24 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
 
     private void OnEnable()
     {
+        SLManager.TurnSnapshotRestored += OnTurnSnapshotRestored;
+        SubscribeToDeaths();
+    }
+
+    private void OnTurnSnapshotRestored()
+    {
+        // Rewinding across the first wave must also re-arm its reinforcements.
+        if (!waveTriggered || AreAllFirstWaveMonstersDefeated()) return;
+
+        StopAllCoroutines();
+        EndEnemyBehaviourDeployment();
+        waveTriggered = false;
+        PrepareReinforcements();
+        SubscribeToDeaths();
+    }
+
+    private void SubscribeToDeaths()
+    {
         if (waveTriggered || subscribedToDeaths)
         {
             return;
@@ -61,6 +79,7 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
 
     private void OnDisable()
     {
+        SLManager.TurnSnapshotRestored -= OnTurnSnapshotRestored;
         UnsubscribeFromDeaths();
         ReleaseDeferredReinforcementManagers();
         EndEnemyBehaviourDeployment();

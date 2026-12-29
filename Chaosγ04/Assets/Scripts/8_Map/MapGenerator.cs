@@ -2,26 +2,28 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// µØÍ¼½ÚµãµÄÀàĞÍÃ¶¾Ù
+/// åœ°å›¾èŠ‚ç‚¹çš„ç±»å‹æšä¸¾
 /// </summary>
 [System.Serializable]
 public enum MapNodeType
 {
-    MinorEnemy,  // ÆÕÍ¨Ğ¡¹Ö
-    EliteEnemy,  // ¾«Ó¢¹Ö
-    Shop,        // ÉÌµê
-    Event,       // Ëæ»úÊÂ¼ş
-    Boss         // ¹Øµ× Boss
+    [InspectorName("æ™®é€šæˆ˜æ–—")] MinorEnemy,  // æ™®é€šå°æ€ª
+    [InspectorName("ç²¾è‹±æˆ˜æ–—")] EliteEnemy,  // ç²¾è‹±æ€ª
+    [InspectorName("å•†åº—")] Shop,        // å•†åº—
+    [InspectorName("äº‹ä»¶")] Event,       // éšæœºäº‹ä»¶
+    Boss         // å…³åº• Boss
 }
 
 /// <summary>
-/// ´¿Êı¾İÀà£ºÃèÊöµØÍ¼ÉÏµÄÒ»¸ö½Úµã£¨Í¼Ö½ÉÏµÄÒ»¸öµã£©
+/// çº¯æ•°æ®ç±»ï¼šæè¿°åœ°å›¾ä¸Šçš„ä¸€ä¸ªèŠ‚ç‚¹ï¼ˆå›¾çº¸ä¸Šçš„ä¸€ä¸ªç‚¹ï¼‰
 /// </summary>
 [System.Serializable]
 public class MapNodeData
 {
     public int floor;
     public int index;
+    public string targetSceneName;
+    public string Id => $"Node_F{floor}_I{index}";
     public MapNodeType nodeType;
     public List<Vector2Int> outgoingPaths;
 
@@ -35,7 +37,7 @@ public class MapNodeData
 }
 
 /// <summary>
-/// ¡¾ĞÂÔö¡¿ÓÃÓÚ°ü×°Ã¿Ò»²ãµÄ½ÚµãÁĞ±í£¬ÕâÑù Unity Inspector ¾ÍÄÜÕı³£ÏÔÊ¾ÁË
+/// å•å±‚çš„èŠ‚ç‚¹åˆ—è¡¨ã€‚
 /// </summary>
 [System.Serializable]
 public class MapFloorData
@@ -44,100 +46,217 @@ public class MapFloorData
 }
 
 /// <summary>
-/// ´¿Êı¾İÀà£ºÃèÊöÕûÕÅµØÍ¼µÄÊı¾İ¼¯ºÏ
+/// æœ¬å±€ç”Ÿæˆçš„èŠ‚ç‚¹å’Œè¿çº¿ï¼Œç”± RunDataManager è·¨åœºæ™¯ä¿å­˜ã€‚
 /// </summary>
 [System.Serializable]
-public class MapData
+public class GeneratedMap
 {
-    // ¡¾ĞŞ¸Ä¡¿°Ñ List<List<...>> ¸Ä³É List<MapFloorData>
-    public List<MapFloorData> floors;
-
-    public MapData()
-    {
-        floors = new List<MapFloorData>();
-    }
+    public string chapterName;
+    public bool isFinalChapter;
+    public List<MapFloorData> floors = new();
 }
 
 /// <summary>
-/// µØÍ¼Éú³ÉÆ÷ºËĞÄÒıÇæ
+/// åœ°å›¾ç”Ÿæˆå™¨æ ¸å¿ƒå¼•æ“
 /// </summary>
 public class MapGenerator : MonoBehaviour
 {
-    [Header("µØÍ¼Éú³É²ÎÊı")]
-    public int totalFloors = 15;        // ×Ü²ãÊı
-    public int minNodesPerFloor = 2;    // Ã¿²ã×îÉÙ½ÚµãÊı
-    public int maxNodesPerFloor = 4;    // Ã¿²ã×î¶à½ÚµãÊı
+    // The menu enters this scene before the map scene exists.
+    public const string TutorialScene = "2_Battle_Scene_Map001";
 
-    [Header("Éú³ÉµÄÍ¼Ö½£¨¹©Íâ²¿¶ÁÈ¡£©")]
-    public MapData currentMapData;
-
-    // ... Ç°ÃæµÄÃ¶¾ÙºÍÊı¾İÀà±£³Ö²»±ä ...
-
-    private void Start()
+    [System.Serializable]
+    public class Chapter
     {
-        // ¡¾ĞŞ¸Ä¡¿ÓÎÏ·Æô¶¯Ê±£¬²»ÔÙÎŞÄÔÉú³ÉĞÂµØÍ¼£¬¶øÊÇÏÈ¼ì²éÊÇ·ñÓĞ´æµµ
-        if (RunDataManager.Instance != null && RunDataManager.Instance.savedMapData != null)
+        [System.Serializable]
+        public class FixedFloor
         {
-            // ·¢ÏÖ±£ÏÕÏäÀïÓĞÍ¼Ö½£¨ËµÃ÷ÊÇ´ÓÕ½¶·³¡¾°»ØÀ´µÄ£©
-            Debug.Log("[MapGenerator] ¼ì²âµ½ÏÖ´æµÄµØÍ¼Í¼Ö½£¬Ö±½Ó¼ÓÔØ´æµµ£¡");
-            currentMapData = RunDataManager.Instance.savedMapData;
+            [Min(1), InspectorName("å±‚æ•°ï¼ˆä» 1 å¼€å§‹ï¼‰")] public int floor = 1;
+            [InspectorName("èŠ‚ç‚¹ç±»å‹")] public MapNodeType type = MapNodeType.Event;
+            [Tooltip("ç•™ç©ºä»å¯¹åº”æ± æŠ½å–ã€‚æŒ‡å®šåœºæ™¯ä¸ºæ•´å±€ç‹¬å ï¼Œä¸èƒ½å†åŠ å…¥åœºæ™¯æ± ã€‚")]
+            [InspectorName("ä¸“å±åœºæ™¯")] public string sceneName;
         }
-        else
+
+        [InspectorName("ç« èŠ‚å")] public string chapterName;
+        [Min(2), InspectorName("æ€»å±‚æ•°ï¼ˆå«å°¾å±‚ Bossï¼‰")] public int totalFloors = 6;
+        [Min(1), InspectorName("éšæœºå±‚æœ€å°‘èŠ‚ç‚¹")] public int minNodes = 2;
+        [Min(1), InspectorName("éšæœºå±‚æœ€å¤šèŠ‚ç‚¹")] public int maxNodes = 3;
+        [InspectorName("å›ºå®šå•èŠ‚ç‚¹å±‚")] public List<FixedFloor> fixedFloors = new() { new FixedFloor() };
+
+        [Header("éšæœºåœºæ™¯æ± ï¼ˆç¼ºå°‘åœºæ™¯çš„ç±»å‹ä¸å‚ä¸éšæœºï¼‰")]
+        [InspectorName("æ™®é€šæˆ˜æ–—")] public List<string> minorEnemyScenes = new();
+        [InspectorName("ç²¾è‹±æˆ˜æ–—")] public List<string> eliteEnemyScenes = new();
+        [InspectorName("å•†åº—")] public List<string> shopScenes = new();
+        [InspectorName("äº‹ä»¶")] public List<string> eventScenes = new();
+        [InspectorName("Boss")] public List<string> bossScenes = new();
+
+        public List<string> Pool(MapNodeType type) => type switch
         {
-            // Ã»ÕÒµ½Í¼Ö½£¨ËµÃ÷ÊÇ¸Õ¿ªÆôĞÂÒ»¾Ö£©£¬Éú³ÉÒ»ÕÅÈ«ĞÂµÄ
-            GenerateNewMap();
-        }
+            MapNodeType.MinorEnemy => minorEnemyScenes,
+            MapNodeType.EliteEnemy => eliteEnemyScenes,
+            MapNodeType.Shop => shopScenes,
+            MapNodeType.Event => eventScenes,
+            MapNodeType.Boss => bossScenes,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(type))
+        };
     }
 
-    public void GenerateNewMap()
+    [Header("ç« èŠ‚åˆ—è¡¨ï¼ˆæŒ‰é¡ºåºç”Ÿæˆï¼Œå°¾å±‚è‡ªåŠ¨ç”Ÿæˆ Bossï¼‰")]
+    [SerializeField] private List<Chapter> chapters = new();
+
+#if UNITY_EDITOR
+    [Header("å•ç‹¬è¿è¡Œåœ°å›¾æ—¶çš„é¢„è§ˆè®¾ç½®")]
+    [SerializeField, Min(1), Tooltip("ä» 1 å¼€å§‹ï¼Œæ­£å¸¸æµç¨‹å¿½ç•¥æ­¤è®¾ç½®")]
+    private int previewChapter = 1;
+    [SerializeField, Tooltip("ä»…ç¬¬ä¸€ç« æœ‰æ•ˆï¼Œæ¨¡æ‹Ÿå·²å®Œæˆæ•™å­¦å…³")]
+    private bool previewFirstFloorComplete;
+#endif
+
+    public GeneratedMap currentMapData { get; private set; }
+
+    public void EnsureMap()
     {
-        currentMapData = new MapData();
-
-        GenerateNodes();
-        GeneratePaths();
-        AssignNodeTypes();
-
-        Debug.Log($"[MapGenerator] ³É¹¦Éú³ÉÒ»ÕÅ {totalFloors} ²ãµÄµØÍ¼Í¼Ö½£¡");
-
-        // ¡¾ĞÂÔö¡¿Éú³ÉÍêĞÂÍ¼Ö½ºó£¬Á¢¿Ì°ÑËü¸´Ó¡Ò»·İ·Å½ø RunDataManager µÄ±£ÏÕÏäÀï£¡
-        if (RunDataManager.Instance != null)
+        var run = RunDataManager.Instance;
+        if (run == null) return;
+        if (run.savedMapData?.floors?.Count > 0)
         {
-            RunDataManager.Instance.savedMapData = currentMapData;
+            currentMapData = run.savedMapData;
+            return;
         }
+
+        if (chapters == null || chapters.Count == 0)
+        {
+            Debug.LogError("[MapGenerator] æœªé…ç½®ç« èŠ‚", this);
+            return;
+        }
+
+        int index = run.ChapterIndex;
+        bool completeTutorial = run.TutorialCompleted;
+#if UNITY_EDITOR
+        // A chapter transition also has an empty cache. Never override its index.
+        if (index == 0 && !completeTutorial)
+        {
+            index = Mathf.Clamp(previewChapter, 1, chapters.Count) - 1;
+            completeTutorial = index == 0 && previewFirstFloorComplete;
+        }
+#endif
+        if (index >= chapters.Count)
+        {
+            Debug.LogError($"[MapGenerator] ç¼ºå°‘ç¬¬ {index + 1} ç« ", this);
+            return;
+        }
+        var chapter = chapters[index];
+        string error = ValidateChapter(chapter, index);
+        if (error != null)
+        {
+            Debug.LogError($"[MapGenerator] {error}", this);
+            return;
+        }
+
+        currentMapData = Generate(chapter, BuildPools(chapter));
+        currentMapData.isFinalChapter = index == chapters.Count - 1;
+        run.SetChapterMap(index, currentMapData, completeTutorial);
     }
 
-    // ... ºóÃæµÄ GenerateNodes, GeneratePaths, AssignNodeTypes ·½·¨È«²¿±£³Ö²»±ä ...
-
-    private void GenerateNodes()
+    private static string ValidateChapter(Chapter chapter, int index)
     {
-        for (int f = 0; f < totalFloors; f++)
-        {
-            MapFloorData currentFloor = new MapFloorData();
+        if (chapter == null) return $"ç¬¬ {index + 1} ç« ä¸ºç©º";
+        if (chapter.totalFloors < 2 || chapter.minNodes < 1 || chapter.maxNodes < chapter.minNodes)
+            return $"{chapter.chapterName} å±‚æ•°æˆ–èŠ‚ç‚¹èŒƒå›´æ— æ•ˆ";
 
-            // ¡¾ĞŞ¸ÄºËĞÄ¡¿
-            // Èç¹ûÊÇµÚ 0 ²ã£¨Æğµã£©»òÕß×îºóÒ»²ã£¨Boss£©£¬Ö»Éú³É 1 ¸ö½Úµã
-            if (f == 0 || f == totalFloors - 1)
+        var floors = new HashSet<int>();
+        var scenes = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in chapter.fixedFloors)
+        {
+            if (rule.floor < 1 || rule.floor >= chapter.totalFloors || !floors.Add(rule.floor)
+                || rule.type == MapNodeType.Boss)
+                return $"{chapter.chapterName} ç¬¬ {rule.floor} å±‚é…ç½®é‡å¤æˆ–æ— æ•ˆï¼ŒBoss ä»…åœ¨å°¾å±‚è‡ªåŠ¨ç”Ÿæˆ";
+            if (!string.IsNullOrWhiteSpace(rule.sceneName) && !scenes.Add(rule.sceneName.Trim()))
+                return $"{chapter.chapterName} é‡å¤ä½¿ç”¨äº†ä¸“å±åœºæ™¯ {rule.sceneName}";
+        }
+        if (index == 0 && !chapter.fixedFloors.Exists(rule => rule.floor == 1 &&
+            rule.type == MapNodeType.MinorEnemy && rule.sceneName?.Trim() == TutorialScene))
+            return $"ç¬¬ä¸€ç« é¦–å±‚å¿…é¡»æ˜¯æ•™å­¦æˆ˜æ–— {TutorialScene}";
+        return null;
+    }
+
+    // Filter a runtime copy. Inspector entries must survive previews and build-list changes.
+    private Dictionary<MapNodeType, List<string>> BuildPools(Chapter chapter)
+    {
+        var exclusive = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { TutorialScene };
+        foreach (var item in chapters)
+        {
+            if (item?.fixedFloors == null) continue;
+            foreach (var rule in item.fixedFloors)
+                if (!string.IsNullOrWhiteSpace(rule?.sceneName)) exclusive.Add(rule.sceneName.Trim());
+        }
+
+        var pools = new Dictionary<MapNodeType, List<string>>();
+        var warned = new HashSet<string>();
+        foreach (MapNodeType type in System.Enum.GetValues(typeof(MapNodeType)))
+        {
+            var pool = pools[type] = new List<string>();
+            foreach (var entry in chapter.Pool(type))
             {
-                currentFloor.nodesInFloor.Add(new MapNodeData(f, 0));
-            }
-            else
-            {
-                // ÖĞ¼äµÄ²ã¼¶£¬°´Éè¶¨µÄ×î´ó×îĞ¡ÖµËæ»úÉú³É½ÚµãÊıÁ¿
-                int nodeCount = Random.Range(minNodesPerFloor, maxNodesPerFloor + 1);
-                for (int i = 0; i < nodeCount; i++)
+                if (string.IsNullOrWhiteSpace(entry)) continue;
+                string scene = entry.Trim();
+                if (exclusive.Contains(scene))
                 {
-                    currentFloor.nodesInFloor.Add(new MapNodeData(f, i));
+                    Debug.LogWarning($"[MapGenerator] {chapter.chapterName} {type} æ± å·²æ’é™¤ä¸“å±åœºæ™¯ {scene}", this);
+                    continue;
                 }
+                if (Application.CanStreamedLevelBeLoaded(scene)) pool.Add(scene);
+                else if (warned.Add(scene))
+                    Debug.LogWarning($"[MapGenerator] {scene} æ— æ³•åŠ è½½ï¼Œå·²è·³è¿‡ã€‚è¯·æ£€æŸ¥åœºæ™¯åç§°åŠæ„å»ºåˆ—è¡¨ã€‚", this);
             }
-            currentMapData.floors.Add(currentFloor);
         }
+
+        foreach (var rule in chapter.fixedFloors)
+        {
+            bool missing = string.IsNullOrWhiteSpace(rule.sceneName)
+                ? pools[rule.type].Count == 0
+                : !Application.CanStreamedLevelBeLoaded(rule.sceneName.Trim());
+            if (missing)
+                Debug.LogWarning($"[MapGenerator] {chapter.chapterName} ç¬¬ {rule.floor} å±‚æ²¡æœ‰å¯åŠ è½½çš„åœºæ™¯ {rule.sceneName}ï¼Œä»…ä¾›é¢„è§ˆã€‚", this);
+        }
+        if (pools[MapNodeType.Boss].Count == 0)
+            Debug.LogWarning($"[MapGenerator] {chapter.chapterName} Boss æ± æ²¡æœ‰å¯åŠ è½½çš„åœºæ™¯ï¼Œå°¾å±‚ä»…ä¾›é¢„è§ˆã€‚", this);
+        return pools;
     }
 
-    private void GeneratePaths()
+    private static GeneratedMap Generate(Chapter chapter, Dictionary<MapNodeType, List<string>> pools)
     {
-        for (int f = 0; f < totalFloors - 1; f++)
+        var map = new GeneratedMap { chapterName = chapter.chapterName };
+        bool hasRandom = pools[MapNodeType.MinorEnemy].Count + pools[MapNodeType.EliteEnemy].Count
+            + pools[MapNodeType.Event].Count + pools[MapNodeType.Shop].Count > 0;
+        if (!hasRandom && chapter.fixedFloors.Count < chapter.totalFloors - 1)
+            Debug.LogWarning($"[MapGenerator] {chapter.chapterName} æ²¡æœ‰å¯ç”¨çš„éšæœºåœºæ™¯ï¼Œéšæœºå±‚ä»…æ˜¾ç¤ºå ä½èŠ‚ç‚¹ã€‚");
+        for (int f = 0; f < chapter.totalFloors; f++)
         {
-            // ¡¾ĞŞ¸Ä¡¿Í¨¹ı nodesInFloor ·ÃÎÊ
+            var floor = new MapFloorData();
+            var rule = chapter.fixedFloors.Find(r => r.floor == f + 1);
+            bool boss = f == chapter.totalFloors - 1;
+            int count = boss || rule != null ? 1 : Random.Range(chapter.minNodes, chapter.maxNodes + 1);
+            for (int i = 0; i < count; i++)
+            {
+                var type = boss ? MapNodeType.Boss : rule?.type ?? (hasRandom ? RandomType(pools) : MapNodeType.MinorEnemy);
+                string scene = rule?.sceneName?.Trim();
+                if (string.IsNullOrWhiteSpace(scene))
+                {
+                    var pool = pools[type];
+                    scene = pool.Count == 0 ? null : pool[Random.Range(0, pool.Count)];
+                }
+                floor.nodesInFloor.Add(new MapNodeData(f, i) { nodeType = type, targetSceneName = scene });
+            }
+            map.floors.Add(floor);
+        }
+        GeneratePaths(map);
+        return map;
+    }
+
+    private static void GeneratePaths(GeneratedMap currentMapData)
+    {
+        for (int f = 0; f < currentMapData.floors.Count - 1; f++)
+        {
             List<MapNodeData> currentFloor = currentMapData.floors[f].nodesInFloor;
             List<MapNodeData> nextFloor = currentMapData.floors[f + 1].nodesInFloor;
 
@@ -158,39 +277,16 @@ public class MapGenerator : MonoBehaviour
         }
     }
 
-    private void AssignNodeTypes()
+    private static MapNodeType RandomType(Dictionary<MapNodeType, List<string>> pools)
     {
-        for (int f = 0; f < totalFloors; f++)
-        {
-            List<MapNodeData> currentFloorNodes = currentMapData.floors[f].nodesInFloor;
-
-            foreach (var node in currentFloorNodes)
-            {
-                // ¡¾ĞŞ¸ÄÕâÀï¡¿Ç¿ÖÆµÚ 0 ²ãÎªÊÂ¼ş½Úµã£¨Event£©
-                if (f == 0)
-                {
-                    node.nodeType = MapNodeType.Event;
-                    continue;
-                }
-                // ×îºóÒ»²ãÇ¿ÖÆÎª Boss
-                if (f == totalFloors - 1)
-                {
-                    node.nodeType = MapNodeType.Boss;
-                    continue;
-                }
-
-                // ÆäËû²ãËæ»ú·ÖÅä
-                node.nodeType = GetRandomNodeType();
-            }
-        }
-    }
-
-    private MapNodeType GetRandomNodeType()
-    {
-        float roll = Random.value;
-        if (roll < 0.45f) return MapNodeType.MinorEnemy;
-        if (roll < 0.65f) return MapNodeType.Event;
-        if (roll < 0.80f) return MapNodeType.EliteEnemy;
+        int minor = pools[MapNodeType.MinorEnemy].Count > 0 ? 45 : 0;
+        int events = pools[MapNodeType.Event].Count > 0 ? 20 : 0;
+        int elite = pools[MapNodeType.EliteEnemy].Count > 0 ? 15 : 0;
+        int shop = pools[MapNodeType.Shop].Count > 0 ? 20 : 0;
+        int roll = Random.Range(0, minor + events + elite + shop);
+        if (roll < minor) return MapNodeType.MinorEnemy;
+        if (roll < minor + events) return MapNodeType.Event;
+        if (roll < minor + events + elite) return MapNodeType.EliteEnemy;
         return MapNodeType.Shop;
     }
 }

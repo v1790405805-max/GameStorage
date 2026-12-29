@@ -75,6 +75,9 @@ public sealed class GuideUIStage
     [Header("隐藏时机")]
     [Tooltip("勾选后，该 UI 显示后不会自动隐藏，也不会阻塞 Guide 进入下一步。")]
     [SerializeField] private bool dontHide;
+    [InspectorName("战斗胜利时隐藏")]
+    [Tooltip("确认本场战斗胜利时隐藏此阶段的 UI。勾选 Dont Hide 时也生效。")]
+    [SerializeField] private bool hideOnVictory;
     [Tooltip("选择朝向时暂时隐藏，取消时恢复。一旦开始手动移动，本次提示即结束。适用于不含文本步骤的常驻 UI。")]
     [SerializeField] private bool hideWhileSelectingFacing;
     [Tooltip("鼠标左键在屏幕任意位置按下时隐藏该 UI。")]
@@ -100,6 +103,7 @@ public sealed class GuideUIStage
     public string StageName => stageName;
     public string ExternalTriggerId => externalTriggerId;
     public bool DontHide => dontHide;
+    public bool HideOnVictory => hideOnVictory;
     public bool HideWhileSelectingFacing => dontHide && hideWhileSelectingFacing;
     public IReadOnlyList<GuideBehaviorPhase> HidePhases => hidePhases;
     public bool HideOnAnyPointerClick => hideOnAnyPointerClick;
@@ -227,6 +231,7 @@ public sealed class GuideUIManger : MonoBehaviour
     private readonly List<ActiveGuideStage> activeGuideStages =
         new List<ActiveGuideStage>();
     private SequentialGuideStagePlayback sequentialGuideStagePlayback;
+    private BattleConditionManager battle;
 
     private void Awake()
     {
@@ -242,7 +247,26 @@ public sealed class GuideUIManger : MonoBehaviour
 
     private void OnEnable()
     {
+        battle = BattleConditionManager.Instance;
+        if (battle != null)
+        {
+            battle.BattleWon += HideVictoryStages;
+            if (battle.HasWon) HideVictoryStages();
+        }
         BindGuideManager();
+    }
+
+    private void HideVictoryStages()
+    {
+        for (int i = activeGuideStages.Count - 1; i >= 0; i--)
+        {
+            ActiveGuideStage active = activeGuideStages[i];
+            if (active?.Stage == null || !active.Stage.HideOnVictory) continue;
+
+            if (sequentialGuideStagePlayback?.BlockingStage == active)
+                sequentialGuideStagePlayback = null;
+            HideStageAt(i);
+        }
     }
 
     private void Start()
@@ -254,6 +278,7 @@ public sealed class GuideUIManger : MonoBehaviour
 
     private void Update()
     {
+        if (GameSettingsManager.InputBlocked) return;
         if (activeGuideStages.Count == 0)
         {
             return;
@@ -331,6 +356,7 @@ public sealed class GuideUIManger : MonoBehaviour
 
     private void OnDisable()
     {
+        if (battle != null) battle.BattleWon -= HideVictoryStages;
         UnbindGuideManager();
         HideAllStages();
     }
@@ -632,6 +658,8 @@ public sealed class GuideUIManger : MonoBehaviour
         GuideUIStage stage,
         int behaviorIndex)
     {
+        if (stage.HideOnVictory && battle != null && battle.HasWon) return false;
+
         bool hasTextSteps =
             stage.TextSteps != null &&
             stage.TextSteps.Count > 0;

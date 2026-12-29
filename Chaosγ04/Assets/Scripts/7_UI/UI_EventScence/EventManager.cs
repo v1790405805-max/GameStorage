@@ -264,6 +264,7 @@ public class EventManager : MonoBehaviour
 
     private void OnLeaveClicked()
     {
+        RunDataManager.Instance?.CompleteCurrentNode();
         SceneManager.LoadScene(mapSceneName);
     }
 }

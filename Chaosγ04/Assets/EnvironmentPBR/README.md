@@ -211,7 +211,7 @@ UI_Camera 负责 UI 层。上半屏「UI遮罩-上」透明通道约 0.698，和
 ### 对齐编辑与运行的对比条件
 
 1. 两边都看 Game，固定分辨率、时段、主相机位置、旋转、Orthographic Size 及 UI 状态。先等开场移动结束。
-2. [MapInspector.cs](../Scripts/7_UI/Interaction/MapInspector.cs) 的 focusPlayerOnSceneEnter 开启后会在进场时聚焦玩家。截图里扶手、花坛和主角整体上移时，先排查构图。相同的地面进入遮罩覆盖区，观感也会变化。
+2. [BattleCameraController.cs](../Scripts/7_UI/Interaction/BattleCameraController.cs) 的 focusPlayerOnSceneEnter 开启后会在进场时聚焦玩家。截图里扶手、花坛和主角整体上移时，先排查构图。相同的地面进入遮罩覆盖区，观感也会变化。
 3. 检查运行时活动控制器、太阳角度、相机 Renderer 和 Volume。确认相同预设后再看远景雾与遮挡虚化。手牌、角色状态与任务 UI 会在运行中更新，无法仅靠光照预设让两张截图逐像素一致。
 
 ## 09 验证与维护

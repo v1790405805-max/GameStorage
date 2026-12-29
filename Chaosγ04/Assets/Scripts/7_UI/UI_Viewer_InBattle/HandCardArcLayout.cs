@@ -650,11 +650,11 @@ public class HandCardArcLayout : MonoBehaviour
 
     private IEnumerator RestoreHandForPhaseAnimation()
     {
-        MapInspector mapInspector = MapInspector.Instance;
-        if (mapInspector != null)
+        BattleCameraController battleCamera = BattleCameraController.Instance;
+        if (battleCamera != null)
         {
             // 动画层必须基于恢复后的手牌坐标创建。
-            yield return mapInspector.RestoreHandToBattleMode();
+            yield return battleCamera.RestoreHandToNormalView();
         }
     }
 
@@ -837,7 +837,7 @@ public class HandCardArcLayout : MonoBehaviour
             if (card == null) continue;
 
             // 保留世界位置，让 RefreshLayout 从揭示位置平滑进入弧线，
-            // 避免手牌区域同时从地图模式恢复时发生位置跳变。
+            // 避免手牌区域同时从总览视角恢复时发生位置跳变。
             card.transform.SetParent(cardManager.handUIContainer, true);
             RectTransform rect = card.GetComponent<RectTransform>();
             if (rect != null)

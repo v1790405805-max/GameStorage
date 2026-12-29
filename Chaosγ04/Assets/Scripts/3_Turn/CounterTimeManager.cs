@@ -163,7 +163,7 @@ public class CounterTimeManager : MonoBehaviour
         hasPlayedCard = false;
         isCounterStageActive = true;
         state = CounterTimeState.WaitingForCard;
-        MapInspector.Instance?.SetMapMode(false);
+        BattleCameraController.Instance?.SetOverviewMode(false);
         ApplyCounterTimeChromaticAberration();
         BeginCounterTimeMask(attackAction);
         UpdateAbandonButton(true);
@@ -363,7 +363,7 @@ public class CounterTimeManager : MonoBehaviour
             TurnManager.Instance.IsEnemyTurn)
         {
             TurnManager.Instance.ExitCounterPhase();
-            MapInspector.Instance?.SetMapMode(true);
+            BattleCameraController.Instance?.SetOverviewMode(true);
         }
     }
 

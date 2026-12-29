@@ -18,8 +18,16 @@ public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerEx
     private bool isHovered = false;
     private float hoverWeight = 0f;      // 移入淡入权重 (0~1)
 
+    [Header("交互权限")]
+    [Tooltip("关联的交互控件，留空时自动查找。")]
+    [SerializeField] private Selectable targetSelectable;
+
+    private bool CanInteract() => !targetSelectable ||
+        (targetSelectable.isActiveAndEnabled && targetSelectable.IsInteractable());
+
     private void Awake()
     {
+        if (!targetSelectable) targetSelectable = GetComponent<Selectable>();
         if (glowImage != null)
         {
             Color c = glowColor;
@@ -28,8 +36,14 @@ public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerEx
         }
     }
 
-    private void Update()
+    private void LateUpdate()
     {
+        if (!isHovered && hoverWeight <= 0f && (!hoverParticles || !hoverParticles.IsAlive(true))) return;
+        if (!CanInteract())
+        {
+            ResetHoverState();
+            return;
+        }
         if (glowImage == null) return;
 
         // 1. 平滑过渡淡入淡出
@@ -57,6 +71,7 @@ public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (!CanInteract()) return;
         isHovered = true;
         if (hoverParticles != null) hoverParticles.Play();
     }
@@ -67,4 +82,20 @@ public class ButtonHoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerEx
         if (hoverParticles != null)
             hoverParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
     }
+
+    private void ResetHoverState()
+    {
+        isHovered = false;
+        hoverWeight = 0f;
+        if (glowImage)
+        {
+            Color c = glowColor;
+            c.a = 0f;
+            glowImage.color = c;
+        }
+        if (hoverParticles)
+            hoverParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+    }
+
+    private void OnDisable() => ResetHoverState();
 }

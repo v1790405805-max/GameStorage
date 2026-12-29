@@ -34,6 +34,8 @@ public class BattleRewardUI : MonoBehaviour
     [Tooltip("指定场景中的 SceneLoader 脚本组件，用于战斗结束后转场回地图或菜单")]
     public SceneLoader sceneLoader;
 
+    private bool awaitingRewardChoice;
+
     private void Start()
     {
         if (victoryPanel != null) victoryPanel.SetActive(false);
@@ -47,6 +49,7 @@ public class BattleRewardUI : MonoBehaviour
 
     public void ShowVictoryReward()
     {
+        awaitingRewardChoice = true;
         if (victoryPanel != null) victoryPanel.SetActive(true);
 
         List<CardData> rewardCards = CardManager.Instance.GetRandomRewardCards(3);
@@ -146,7 +149,7 @@ public class BattleRewardUI : MonoBehaviour
             EventTrigger.Entry clickEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
             clickEntry.callback.AddListener((data) =>
             {
-                OnRewardCardSelected(capturedCard);
+                ResolveReward(capturedCard);
             });
             trigger.triggers.Add(clickEntry);
         }
@@ -154,17 +157,24 @@ public class BattleRewardUI : MonoBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(rewardCardContainer as RectTransform);
     }
 
-    private void OnRewardCardSelected(CardData selectedCard)
+    public void SkipReward()
     {
-        Debug.Log($"你选择了奖励卡: {selectedCard.cardName}");
+        ResolveReward(null);
+    }
 
-        if (RunDataManager.Instance != null)
+    private void ResolveReward(CardData selectedCard)
+    {
+        if (!awaitingRewardChoice) return;
+        awaitingRewardChoice = false;
+
+        if (selectedCard != null && RunDataManager.Instance != null)
         {
             RunDataManager.Instance.AddCardToGlobalDeck(selectedCard);
         }
 
         if (sceneLoader != null)
         {
+            RunDataManager.Instance?.CompleteCurrentNode();
             sceneLoader.LoadTargetScene();
         }
         else

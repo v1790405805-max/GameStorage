@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 怪物回合相机导演。
-/// 怪物回合期间聚焦到正在执行 Action 的怪物；玩家回合开始时由 MapInspector 聚焦玩家所在地格。
+/// 怪物回合期间聚焦到正在执行 Action 的怪物；玩家回合开始时由 BattleCameraController 聚焦玩家所在地格。
 /// </summary>
 [DisallowMultipleComponent]
 public class MonsterTurnInspector : MonoBehaviour
@@ -120,7 +120,7 @@ public class MonsterTurnInspector : MonoBehaviour
         followVelocity = Vector3.zero;
 
         isTrackingMonsterTurn = false;
-        MapInspector.Instance?.FocusOnPlayerCell();
+        BattleCameraController.Instance?.FocusOnPlayerCell();
     }
 
     private void HandleActionStarted(MonsterActionBase action)
@@ -218,7 +218,7 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private static Vector3 ResolveFocusPoint(Transform focusTarget)
     {
-        // 与 MapInspector 的聚焦规则保持一致：优先使用目标及其子物体上的第一个 Collider。
+        // 与 BattleCameraController 的聚焦规则保持一致：优先使用目标及其子物体上的第一个 Collider。
         Collider targetCollider = focusTarget.GetComponentInChildren<Collider>();
 
         return targetCollider != null
@@ -334,7 +334,7 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private static Vector3 CalculateFocusOffset(Camera camera)
     {
-        // 沿用 MapInspector 的屏幕中心偏移方式，保证聚焦点在画面中心。
+        // 沿用 BattleCameraController 的屏幕中心偏移方式，保证聚焦点在画面中心。
         Ray centerRay = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
         Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
 

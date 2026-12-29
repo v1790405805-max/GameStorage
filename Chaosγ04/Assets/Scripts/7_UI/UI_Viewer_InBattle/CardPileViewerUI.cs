@@ -56,10 +56,33 @@ public class CardPileViewerUI : MonoBehaviour
     /// </summary>
     /// <param name="pileToView">要展示的卡牌数据列表</param>
     /// <param name="title">弹窗标题</param>
+    public bool IsOpen => popupPanel && popupPanel.gameObject.activeInHierarchy && popupPanel.blocksRaycasts;
+    public bool ShowingDrawPile { get; private set; }
+
     public void ShowPile(List<CardData> pileToView, string title)
     {
         if (popupPanel == null) return;
+        ShowingDrawPile = CardManager.Instance && ReferenceEquals(pileToView,CardManager.Instance.drawPile);
 
+        // 5. 播放弹窗出现动画（保持原逻辑完全不变）
+        popupPanel.DOKill();
+        popupPanel.transform.DOKill();
+
+        popupPanel.transform.SetAsLastSibling();
+        popupPanel.gameObject.SetActive(true);
+        RefreshPile(pileToView, title);
+        popupPanel.transform.localScale = Vector3.one * 0.8f;
+
+        popupPanel.DOFade(1f, 0.25f);
+        popupPanel.transform.DOScale(Vector3.one, 0.25f).SetEase(Ease.OutBack);
+
+        popupPanel.interactable = true;
+        popupPanel.blocksRaycasts = true;
+
+    }
+
+    public void RefreshPile(List<CardData> pileToView, string title)
+    {
         // 1. 设置标题
         if (titleText != null)
         {
@@ -70,6 +93,7 @@ public class CardPileViewerUI : MonoBehaviour
         // 2. 清空之前生成的旧卡牌
         foreach (Transform child in contentParent)
         {
+            child.gameObject.SetActive(false);
             Destroy(child.gameObject);
         }
 
@@ -124,7 +148,7 @@ public class CardPileViewerUI : MonoBehaviour
                 if (cardUI != null)
                 {
                     cardUI.isDisplayOnly = true; // 【关键】标记为仅展示，防止在弹窗里打出牌！
-                    cardUI.Setup(cardData);
+                    cardUI.Setup(cardData, false);
                 }
             }
 
@@ -134,19 +158,6 @@ public class CardPileViewerUI : MonoBehaviour
                 LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
             }
         }
-
-        // 5. 播放弹窗出现动画（保持原逻辑完全不变）
-        popupPanel.DOKill();
-        popupPanel.transform.DOKill();
-
-        popupPanel.gameObject.SetActive(true);
-        popupPanel.transform.localScale = Vector3.one * 0.8f;
-
-        popupPanel.DOFade(1f, 0.25f);
-        popupPanel.transform.DOScale(Vector3.one, 0.25f).SetEase(Ease.OutBack);
-
-        popupPanel.interactable = true;
-        popupPanel.blocksRaycasts = true;
     }
 
     /// <summary>
@@ -169,6 +180,7 @@ public class CardPileViewerUI : MonoBehaviour
             popupPanel.gameObject.SetActive(false);
         });
 
+        GameSettingsManager.ConsumeClose();
         // 触发关闭事件广播，通知牌堆图标恢复收起
         OnViewerClosed?.Invoke();
     }
