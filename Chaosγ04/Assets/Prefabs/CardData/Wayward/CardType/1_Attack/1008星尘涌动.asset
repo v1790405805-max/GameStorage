@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a78281b4d3425b4b8b0e0a9fb05ed41, type: 3}
   m_Name: "1008\u661F\u5C18\u6D8C\u52A8"
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  cardID: 1007
+  cardID: 1008
   cardName: "\u661F\u5C18\u6D8C\u52A8"
   cardArtwork: {fileID: 21300000, guid: e68983f84a673f443b7a7fcd5d23c895, type: 3}
   type: 1
@@ -28,6 +28,7 @@ MonoBehaviour:
   drawAmount: 0
   discardAmount: 0
   sturdy: 0
+  attackBuffChange: 0
   combo: 0
   rangeType: 1
   rangeDistance: 1
@@ -40,6 +41,9 @@ MonoBehaviour:
   vfxEffects:
   - effectScript: {fileID: 11500000, guid: 63653cd68eb54eb2b6350d6050332bdb, type: 3}
     effectTypeName: StabVFX, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+  resolutionSteps: []
+  animationDuration: 0.9
+  actionTailDelay: 0.05
   hitVFXPrefab: {fileID: 3782734080634790471, guid: 8d76d5284bb79154db7d08b61a80a4c3, type: 3}
   hitVFXOffset: {x: 0, y: 0.5, z: 0}
   gridStyle: {fileID: 11400000, guid: 88afb53f10edd8244949d4b08ce8e10e, type: 2}
