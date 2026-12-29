@@ -33,6 +33,30 @@ public class CollapsedCell : MonoBehaviour
 
     /// <summary>预定下沉的回合数（-1 = 未武装）。回合数即 TurnManager.currentRoundCount。</summary>
     private int sinkRound = -1;
+    private int sinkCount;
+
+    [System.Serializable]
+    public struct State
+    {
+        public string key;
+        public int count, due;
+    }
+
+    internal State Capture() => new State
+    {
+        key = MonsterIdentityManager.HierarchyKey(transform), count = sinkCount, due = sinkRound
+    };
+
+    internal void Restore(State state)
+    {
+        while (sinkCount < state.count)
+        {
+            int before = sinkCount;
+            Sink();
+            if (sinkCount == before) throw new System.IO.InvalidDataException(state.key);
+        }
+        sinkRound = state.due;
+    }
 
     private CellManager selfCellManager;
     private CollapsedCellTurnListener turnListener;
@@ -185,6 +209,7 @@ public class CollapsedCell : MonoBehaviour
         }
 
         // 生物随格下沉（与格子相对位置不变，避免悬空）
+        sinkCount++;
         float deltaY = newY - oldY;
         if (Mathf.Abs(deltaY) > 0.0001f)
         {

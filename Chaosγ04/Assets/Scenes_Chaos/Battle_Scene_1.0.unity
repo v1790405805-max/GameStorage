@@ -200805,10 +200805,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1135581131001333592, guid: 8a42a4f5687ea2241b26b48829ae4f84, type: 3}
-      propertyPath: alwaysShowEntry
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 3970798465426148026, guid: 8a42a4f5687ea2241b26b48829ae4f84, type: 3}
       propertyPath: m_Name
       value: SettingsPanel

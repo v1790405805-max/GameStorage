@@ -452,6 +452,27 @@ public sealed class GuideUIManger : MonoBehaviour
         HandleGuidePhaseChanged(guideManager.CurrentGuidePhaseContext);
     }
 
+    internal void RestoreUnlockedUI(IReadOnlyList<GuideBehavior> behaviors, int completed)
+    {
+        // Restore persistent controls only. The current step still waits for its trigger.
+        for (int i = 0; i < completed && i < behaviors.Count; i++)
+        {
+            var context = new GuidePhaseContext(behaviors[i], i, GuideBehaviorPhase.Completed, null, null);
+            var binding = ResolveGuideUIBinding(context);
+            if (binding?.UIStages == null) continue;
+
+            foreach (var stage in binding.UIStages)
+            {
+                if (stage?.UITarget == null || !stage.DontHide || stage.HideWhileSelectingFacing ||
+                    stage.IsPureText || HasTextSteps(stage) || !string.IsNullOrEmpty(stage.ExternalTriggerId) ||
+                    IsStageActive(binding, stage))
+                    continue;
+
+                ShowStage(binding, stage, i);
+            }
+        }
+    }
+
     private void HandleGuidePhaseChanged(GuidePhaseContext context)
     {
         if (guideManager == null ||

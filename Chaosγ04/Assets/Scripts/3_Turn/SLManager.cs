@@ -36,6 +36,8 @@ public class SLManager : MonoBehaviour, ITurnStateListener
     // 回合数快照
     [SerializeField] private int snapshotRoundCount;
     private BattleConditionManager.Progress snapshotBattleProgress;
+    private List<CollapsedCell.State> snapshotCells;
+    private int snapshotMaxEnergy, snapshotMaxActionPoint;
 
     [Header("快照 - 卡组状态（仅供 Inspector 预览）")]
     [SerializeField] private List<CardData> snapshotHand = new List<CardData>();
@@ -72,7 +74,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
             Debug.LogWarning("[SLManager] 未找到 TurnManager 实例。");
         }
 
-        if (!hasSnapshot)
+        if (!hasSnapshot && !CombatStatsManager.Instance.hasSavedGame)
         {
             StartCoroutine(CaptureTurnStartSnapshotRoutine());
         }
@@ -89,7 +91,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
     private System.Collections.IEnumerator CaptureTurnStartSnapshotRoutine()
     {
-        yield return new WaitForEndOfFrame();
+        yield return null;
 
         // 回合开始时换手动画会先保留旧手牌，随后才弃牌并抽出新牌。
         // 必须等发牌流程结束，避免快照拿到上一回合的手牌数据。
@@ -98,62 +100,56 @@ public class SLManager : MonoBehaviour, ITurnStateListener
             (!CardManager.Instance.IsDealingCards &&
              !CardManager.Instance.IsCardActionInProgress));
 
+        if (TurnManager.Instance && !TurnManager.Instance.IsPlayerActionPhase)
+            yield return new WaitUntil(() => TurnManager.Instance.IsPlayerActionPhase);
         if (!hasSnapshot)
         {
             CaptureSnapshot();
+            // A stage transition or delayed spawn can outlast the draw animation.
+            while (SaveManager.Active && TurnManager.Instance.IsPlayerActionPhase &&
+                   (TurnManager.Instance.IsDeployingEnemies ||
+                    (BattleConditionManager.Instance && BattleConditionManager.Instance.IsSettling &&
+                     !BattleConditionManager.Instance.HasWon)))
+                yield return null;
+            if (TurnManager.Instance.IsPlayerActionPhase) SaveManager.Checkpoint();
         }
     }
 
     public void CaptureSnapshot()
     {
-        CapturePlayerStats();
-        CaptureCardState();
-        CapturePositions();
-        CaptureEnemyStates();
-        snapshotBattleProgress = BattleConditionManager.Instance?.CaptureProgress();
-
-        if (TurnManager.Instance != null)
-        {
-            snapshotRoundCount = TurnManager.Instance.currentRoundCount;
-        }
-
-        hasSnapshot = true;
-        if (logDebugInfo)
-        {
-            Debug.Log($"[SLManager] 已记录回合快照 | 手牌数:{snapshotHand.Count} 抽牌堆:{snapshotDrawPile.Count} 怪物数:{snapshotMonsters.Count}");
-        }
+        ImportSnapshotData(CaptureLive(), false);
     }
 
-    private void CapturePlayerStats()
+    internal TurnStartSnapshotData CaptureLive()
     {
         var stats = CombatStatsManager.Instance;
-        if (stats == null) return;
-
-        stats.CapturePlayerOrientation();
-        snapshotHP = stats.currentHP;
-        snapshotArmor = stats.currentArmor;
-        snapshotEnergy = stats.currentEnergy;
-        snapshotActionPoint = stats.currentActionPoint;
-        snapshotUsedActionPointCount = stats.UsedActionPointCount;
-        snapshotSturdy = PlayerBuffManager.Instance != null
-            ? PlayerBuffManager.Instance.Sturdy
-            : 0;
-        snapshotAttackBuff = PlayerBuffManager.Instance != null
-            ? PlayerBuffManager.Instance.AttackBuff
-            : 0;
-        snapshotOrientation = stats.Orientation;
-    }
-
-    private void CaptureCardState()
-    {
         var cards = CardManager.Instance;
-        if (cards == null) return;
-        snapshotHand = CloneCardList(cards.hand);
-        snapshotDrawPile = CloneCardList(cards.drawPile);
-        snapshotDiscardPile = CloneCardList(cards.discardPile);
-        snapshotExhaustPile = CloneCardList(cards.exhaustPile);
-        snapshotSpecialCards = CloneCardList(cards.specialCards);
-        snapshotComboCount = cards.CardsPlayedThisTurn;
+        stats.CapturePlayerOrientation();
+        var player = GameObject.FindGameObjectWithTag("Player").transform.root;
+        var data = new TurnStartSnapshotData
+        {
+            cells = CaptureCells(), battleProgress = BattleConditionManager.Instance?.CaptureProgress(),
+            roundCount = TurnManager.Instance.currentRoundCount,
+            hp = stats.currentHP, armor = stats.currentArmor, orientation = stats.Orientation,
+            energy = stats.currentEnergy, maxEnergy = stats.maxEnergy,
+            actionPoint = stats.currentActionPoint, maxActionPoint = stats.maxActionPoint,
+            usedActionPointCount = stats.UsedActionPointCount,
+            sturdy = PlayerBuffManager.Instance.Sturdy, attackBuff = PlayerBuffManager.Instance.AttackBuff,
+            playerPosition = player.position, playerRotation = player.rotation
+        };
+        if (cards)
+        {
+            data.hand = cards.hand;
+            data.drawPile = cards.drawPile;
+            data.discardPile = cards.discardPile;
+            data.exhaustPile = cards.exhaustPile;
+            data.specialCards = cards.specialCards;
+            data.comboCount = cards.CardsPlayedThisTurn;
+        }
+        foreach (var monster in FindObjectsByType<MonsterIdentityManager>(
+            FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
+            data.monsters.Add(MonsterStateSnapshot.Capture(monster));
+        return data;
     }
 
     private List<CardData> CloneCardList(List<CardData> source)
@@ -168,35 +164,13 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         return result;
     }
 
-    private void CapturePositions()
-    {
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null)
-        {
-            Transform playerRoot = playerObj.transform.root;
-            snapshotPlayerPosition = playerRoot.position;
-            snapshotPlayerRotation = playerRoot.rotation;
-        }
-    }
-
-    private void CaptureEnemyStates()
-    {
-        snapshotMonsters.Clear();
-
-        MonsterIdentityManager[] monsters =
-            FindObjectsByType<MonsterIdentityManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-
-        foreach (MonsterIdentityManager monster in monsters)
-        {
-            if (monster == null) continue;
-            snapshotMonsters.Add(MonsterStateSnapshot.Capture(monster));
-        }
-    }
-
     public TurnStartSnapshotData ExportSnapshotData()
     {
         TurnStartSnapshotData data = new TurnStartSnapshotData();
 
+        data.cells = snapshotCells;
+        data.maxEnergy = snapshotMaxEnergy;
+        data.maxActionPoint = snapshotMaxActionPoint;
         data.roundCount = snapshotRoundCount;
         data.battleProgress = snapshotBattleProgress;
         data.hp = snapshotHP;
@@ -219,11 +193,14 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         return data;
     }
 
-    public void ImportSnapshotData(TurnStartSnapshotData data)
+    public void ImportSnapshotData(TurnStartSnapshotData data, bool restoreRound = true)
     {
         if (data == null) return;
 
         hasSnapshot = true;
+        snapshotCells = data.cells;
+        snapshotMaxEnergy = data.maxEnergy;
+        snapshotMaxActionPoint = data.maxActionPoint;
         snapshotRoundCount = data.roundCount;
         snapshotBattleProgress = data.battleProgress;
         snapshotHP = data.hp;
@@ -244,7 +221,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
         snapshotOrientation = data.orientation;
         snapshotMonsters = CloneMonsterSnapshotList(data.monsters);
 
-        if (TurnManager.Instance != null)
+        if (restoreRound && TurnManager.Instance != null)
         {
             TurnManager.Instance.RestoreRoundCount(snapshotRoundCount);
         }
@@ -252,7 +229,8 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
     public void OnSLButtonPressed()
     {
-        if (GameSettingsManager.InputBlocked) return;
+        if (GameSettingsManager.InputBlocked ||
+            (BattleConditionManager.Instance && BattleConditionManager.Instance.HasWon)) return;
         if (!hasSnapshot)
         {
             Debug.LogWarning("[SLManager] 当前没有可用的存档，无法读档。");
@@ -274,6 +252,35 @@ public class SLManager : MonoBehaviour, ITurnStateListener
             return;
         }
 
+        ApplySnapshot();
+        TurnSnapshotRestored?.Invoke();
+        TurnManager.Instance.RestoreActionOrder(snapshotMonsters);
+    }
+
+    internal void ResumeBattle(SaveData save)
+    {
+        ImportSnapshotData(save.battle);
+        ApplySnapshot();
+        ImportSnapshotData(save.turnStart);
+        foreach (var wave in FindObjectsByType<Guide_MonsterSummonController>(FindObjectsSortMode.None))
+            wave.RestoreDeployment();
+        TurnManager.Instance.RestoreActionOrder(save.battle.monsters);
+    }
+
+    static List<CollapsedCell.State> CaptureCells()
+    {
+        var result = new List<CollapsedCell.State>();
+        foreach (var cell in FindObjectsByType<CollapsedCell>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            result.Add(cell.Capture());
+        return result;
+    }
+
+    void ApplySnapshot()
+    {
+        var cells = new Dictionary<string, CollapsedCell>();
+        foreach (var cell in FindObjectsByType<CollapsedCell>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            cells.Add(cell.Capture().key, cell);
+        foreach (var state in snapshotCells) cells[state.key].Restore(state);
         RestorePlayerStats();
         RestoreCardState();
         RestorePositions();
@@ -285,8 +292,8 @@ public class SLManager : MonoBehaviour, ITurnStateListener
             TurnManager.Instance.RestoreRoundCount(snapshotRoundCount);
         }
 
+        Physics.SyncTransforms();
         BattleCameraController.Instance?.FocusOnPlayerCell();
-        TurnSnapshotRestored?.Invoke();
 
         if (logDebugInfo)
         {
@@ -301,6 +308,9 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
         var stats = CombatStatsManager.Instance;
         if (stats == null) return;
+        stats.maxHP = RunDataManager.Instance ? RunDataManager.Instance.playerMaxHP : stats.maxHP;
+        stats.maxEnergy = snapshotMaxEnergy;
+        stats.maxActionPoint = snapshotMaxActionPoint;
         stats.currentHP = snapshotHP;
         stats.currentArmor = snapshotArmor;
         stats.currentEnergy = snapshotEnergy;
@@ -354,8 +364,7 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
         foreach (MonsterIdentityManager monster in currentMonsters)
         {
-            if (monster == null || string.IsNullOrEmpty(monster.monsterId)) continue;
-            currentById[monster.monsterId] = monster;
+            if (monster != null) currentById.Add(monster.SaveKey, monster);
         }
 
         HashSet<MonsterIdentityManager> handledMonsters =
@@ -363,17 +372,15 @@ public class SLManager : MonoBehaviour, ITurnStateListener
 
         foreach (MonsterStateSnapshot snapshot in snapshotMonsters)
         {
-            if (snapshot == null || string.IsNullOrEmpty(snapshot.monsterId)) continue;
-
-            if (currentById.TryGetValue(snapshot.monsterId, out MonsterIdentityManager monster))
+            if (!currentById.TryGetValue(snapshot.key, out var monster))
             {
-                snapshot.ApplyTo(monster);
-                handledMonsters.Add(monster);
+                if (string.IsNullOrEmpty(snapshot.summonedBy))
+                    throw new System.IO.InvalidDataException("Missing monster: " + snapshot.key);
+                monster = currentById[snapshot.summonedBy]
+                    .GetComponentInChildren<SummonDogAction>(true).RestoreDog(snapshot);
             }
-            else
-            {
-                Debug.LogWarning($"[SLManager] 找不到怪物 {snapshot.monsterId}，无法恢复该怪物的回合开始状态。");
-            }
+            snapshot.ApplyTo(monster);
+            handledMonsters.Add(monster);
         }
 
         foreach (MonsterIdentityManager monster in currentMonsters)

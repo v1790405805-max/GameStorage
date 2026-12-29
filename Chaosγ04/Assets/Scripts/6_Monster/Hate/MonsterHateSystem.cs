@@ -101,6 +101,38 @@ public sealed class MonsterHateSystem : MonoBehaviour
     private BaseHateManager baseHateManager;
     private bool baselineApplied;
 
+    [System.Serializable]
+    public struct SavedScore
+    {
+        public string target;
+        public int baseline, hits;
+    }
+
+    internal void CaptureScores(MonsterStateSnapshot snapshot)
+    {
+        snapshot.baselineApplied = baselineApplied;
+        var targets = new HashSet<string>(baselineHateScores.Keys);
+        targets.UnionWith(hitHateScores.Keys);
+        foreach (var key in targets)
+        {
+            baselineHateScores.TryGetValue(key, out int baseline);
+            hitHateScores.TryGetValue(key, out int hits);
+            snapshot.hate.Add(new SavedScore { target = key, baseline = baseline, hits = hits });
+        }
+    }
+
+    internal void RestoreScores(MonsterStateSnapshot snapshot)
+    {
+        baselineApplied = snapshot.baselineApplied;
+        baselineHateScores.Clear();
+        hitHateScores.Clear();
+        foreach (var score in snapshot.hate)
+        {
+            AddBaselineHate(score.target, score.baseline);
+            AddHitHate(score.target, score.hits);
+        }
+    }
+
     private void Awake()
     {
         selfIdentity = GetComponent<MonsterIdentityManager>();

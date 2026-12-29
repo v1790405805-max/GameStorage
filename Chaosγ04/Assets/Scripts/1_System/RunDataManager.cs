@@ -247,6 +247,37 @@ public class RunDataManager : MonoBehaviour
         visitedNodeNames.Clear();
     }
 
+    internal RunSaveData CaptureRunData() => new RunSaveData
+    {
+        chapter = ChapterIndex, tutorial = TutorialCompleted, floor = currentFloor,
+        hp = playerCurrentHP, maxHP = playerMaxHP, currency = currency,
+        deck = SaveCards.Ids(playerGlobalDeck), kills = totalKills, damage = totalDamageDealt,
+        map = savedMapData, hasMap = savedMapData != null, pending = pendingNode?.Id,
+        nodeType = currentNodeType, visited = visitedNodeNames, next = availableNextNodeNames
+    };
+
+    internal void RestoreRunData(SaveData save, SaveCards catalog)
+    {
+        var d = save.run;
+        pendingNode = d.Validate(save.scene, save.stage);
+        ChapterIndex = d.chapter;
+        TutorialCompleted = d.tutorial;
+        currentFloor = d.floor;
+        playerCurrentHP = d.hp;
+        playerMaxHP = d.maxHP;
+        currency = d.currency;
+        playerGlobalDeck = d.deck.ConvertAll(id => catalog.Get(id).Clone());
+        totalKills = d.kills;
+        totalDamageDealt = d.damage;
+        savedMapData = d.hasMap ? d.map : null;
+        currentNodeType = d.nodeType;
+        visitedNodeNames = d.visited;
+        availableNextNodeNames = d.next;
+        pendingVictorySummary = false;
+        OnCurrencyChanged?.Invoke(currency);
+        OnPlayerHPChanged?.Invoke(playerCurrentHP, playerMaxHP);
+    }
+
     public void ResetRunData()
     {
         InitializeRunDeck();

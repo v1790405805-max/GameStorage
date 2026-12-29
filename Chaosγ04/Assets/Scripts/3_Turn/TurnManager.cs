@@ -104,6 +104,7 @@ public class TurnManager : MonoBehaviour
                 CombatStatsManager.Instance.InitializeCombatStats();
             }
 
+            SaveManager.Ready();
             StartNewPlayerTurn();
         }
     }
@@ -112,101 +113,28 @@ public class TurnManager : MonoBehaviour
     {
         yield return null;
 
-        var saveObj = CombatStatsManager.Instance;
-
-        if (CombatStatsManager.Instance != null)
+        try
         {
-            CombatStatsManager.Instance.TriggerStatsChanged();
-        }
-
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null)
-        {
-            playerObj.transform.root.position = saveObj.savedPlayerPosition;
-            Physics.SyncTransforms();
-
-            PlayerMoveController playerMove = playerObj.GetComponentInParent<PlayerMoveController>();
-            if (playerMove == null)
-                playerMove = FindFirstObjectByType<PlayerMoveController>();
-            if (playerMove != null)
+            var save = SaveManager.Pending;
+            if (save.stage == SaveStage.Reward)
             {
-                playerMove.SyncPlayerGridPositionFromTransform();
-                playerMove.ForceClearHoverState();
+                BattleConditionManager.Instance.RestoreReward(save.rewards.ConvertAll(SaveManager.Catalog.Get));
             }
-
-            Debug.Log($"[TurnManager] 已恢复玩家位置至: {saveObj.savedPlayerPosition}");
-        }
-
-        saveObj.RestorePlayerOrientation(saveObj.savedOrientation);
-
-        MonsterIdentityManager[] sceneMonsters = FindObjectsByType<MonsterIdentityManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        List<MonsterIdentityManager> unhandledSceneMonsters = new List<MonsterIdentityManager>(sceneMonsters);
-
-        foreach (MonsterSaveData savedData in saveObj.savedMonsters)
-        {
-            MonsterIdentityManager targetMonster = null;
-
-            if (!string.IsNullOrEmpty(savedData.monsterId))
+            else
             {
-                targetMonster = unhandledSceneMonsters.Find(m => m.monsterId == savedData.monsterId);
+                currentTurn = TurnState.Player;
+                SLManager.Instance.ResumeBattle(save);
+                SetPhase(TurnPhase.PlayerAction);
+                // Do not replay turn-start callbacks (draw, buffs, tutorial presets).
+                foreach (var behaviour in playerBehaviours)
+                    if (behaviour) behaviour.enabled = true;
+                TurnStateChanged?.Invoke(currentTurn);
+                SaveManager.Ready();
+                if (GuideManager.Instance) GuideManager.Instance.ResumeGuide(save);
             }
-
-            if (targetMonster == null)
-            {
-                targetMonster = unhandledSceneMonsters.Find(m => m.faction == savedData.monsterFaction);
-            }
-
-            if (targetMonster != null)
-            {
-                targetMonster.transform.position = savedData.position;
-
-                MonsterStats stats = targetMonster.GetComponent<MonsterStats>();
-                if (stats != null)
-                {
-                    stats.currentHp = savedData.hp;
-                    stats.currentArmor = savedData.armor;
-                }
-
-                MonsterCombatCycleAction combatCycle =
-                    targetMonster.GetComponentInChildren<MonsterCombatCycleAction>(true);
-                combatCycle?.RestoreIndex(savedData.combatCycleIndex);
-
-                unhandledSceneMonsters.Remove(targetMonster);
-            }
+            CombatStatsManager.Instance.hasSavedGame = false;
         }
-
-        foreach (var extraMonster in unhandledSceneMonsters)
-        {
-            Destroy(extraMonster.gameObject);
-        }
-
-        if (CardManager.Instance != null)
-        {
-            CardManager.Instance.RestoreDeckFromSave(
-                saveObj.savedHand,
-                saveObj.savedDrawPile,
-                saveObj.savedDiscardPile,
-                saveObj.savedExhaustPile
-            );
-            CardManager.Instance.RestoreComboCount(saveObj.savedComboCount);
-        }
-
-        PlayerBuffManager.Instance?.SetSturdy(saveObj.savedSturdy);
-        PlayerBuffManager.Instance?.SetAttackBuff(saveObj.savedAttackBuff);
-
-        BattleConditionManager.Instance?.RestoreProgress(saveObj.savedBattleProgress);
-        saveObj.hasSavedGame = false;
-        currentTurn = TurnState.Player;
-        SetPhase(TurnPhase.PlayerAction);
-        SetGroupState(playerBehaviours, true);
-        TurnStateChanged?.Invoke(currentTurn);
-
-        if (saveObj.savedTurnStartSnapshot != null && SLManager.Instance != null)
-        {
-            SLManager.Instance.ImportSnapshotData(saveObj.savedTurnStartSnapshot);
-        }
-
-        Debug.Log("========== 战斗存档精准恢复完毕 ==========");
+        catch (Exception e) { SaveManager.AbortRestore(e); }
     }
 
     public void OnEndRoundButtonPressed()
@@ -506,6 +434,28 @@ public class TurnManager : MonoBehaviour
         if (behaviour == null || playerBehaviours.Contains(behaviour)) return;
         playerBehaviours.Add(behaviour);
         behaviour.enabled = (currentTurn == TurnState.Player);
+    }
+
+    internal int ActionOrder(MonsterIdentityManager monster)
+    {
+        var manager = monster.GetComponentInChildren<MonsterActionManager>(true);
+        return manager ? enemyBehaviours.IndexOf(manager) : -1;
+    }
+
+    internal void RestoreActionOrder(List<MonsterStateSnapshot> snapshots)
+    {
+        var positions = new Dictionary<string, int>();
+        foreach (var snapshot in snapshots)
+            if (snapshot.actionOrder >= 0) positions[snapshot.key] = snapshot.actionOrder;
+
+        int Position(MonsterActionManager action)
+        {
+            var identity = action.GetComponentInParent<MonsterIdentityManager>();
+            return identity && positions.TryGetValue(identity.SaveKey, out int index)
+                ? index : int.MaxValue;
+        }
+        enemyBehaviours.RemoveAll(action => !action);
+        enemyBehaviours.Sort((a, b) => Position(a).CompareTo(Position(b)));
     }
 
     public void RegisterEnemyBehaviour(MonsterActionManager behaviour)

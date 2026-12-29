@@ -133,7 +133,7 @@ public class MapGenerator : MonoBehaviour
         bool completeTutorial = run.TutorialCompleted;
 #if UNITY_EDITOR
         // A chapter transition also has an empty cache. Never override its index.
-        if (index == 0 && !completeTutorial)
+        if (!SaveManager.Active && index == 0 && !completeTutorial)
         {
             index = Mathf.Clamp(previewChapter, 1, chapters.Count) - 1;
             completeTutorial = index == 0 && previewFirstFloorComplete;

@@ -10,8 +10,6 @@ public class SettingsUIManager : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
     public GameObject panel;
-    public Button extraEntry;
-    public bool alwaysShowEntry;
     public Button[] tabs;
     public GameObject[] pages;
     public Toggle confirmEndTurn;
@@ -117,8 +115,6 @@ public class SettingsUIManager : MonoBehaviour
             bindingButtons[i].onClick.AddListener(()=>Record(index));
         }
         panel.SetActive(false);
-        extraEntry.onClick.AddListener(Open);
-        extraEntry.gameObject.SetActive(alwaysShowEntry);
         for (int i=0; i<pages.Length; i++)
         {
             int index=i;
@@ -248,8 +244,6 @@ public class SettingsUIManager : MonoBehaviour
 
     void Update()
     {
-        bool visible = !showing && !EndTurnConfirmUI.IsOpen && (alwaysShowEntry || Time.timeScale == 0);
-        if (extraEntry.gameObject.activeSelf != visible) extraEntry.gameObject.SetActive(visible);
         if(!showing) { HandleShortcuts(); return; }
         if(Recording) { ReadBinding(); return; }
         apply.interactable=!Video.Applying;

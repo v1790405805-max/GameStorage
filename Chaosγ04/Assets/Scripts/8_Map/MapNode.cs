@@ -92,6 +92,7 @@ public class MapNode : MonoBehaviour
         if (!run.TryEnterNode(Data)) return;
         sceneLoader.targetSceneName = Data.targetSceneName;
         nodeButton.interactable = false;
+        SaveManager.Travel(Data.targetSceneName);
         sceneLoader.LoadTargetScene();
     }
 }

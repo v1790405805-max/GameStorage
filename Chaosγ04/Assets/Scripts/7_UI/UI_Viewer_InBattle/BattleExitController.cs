@@ -15,6 +15,11 @@ public class BattleExitController : MonoBehaviour
     /// </summary>
     public void OnSaveAndQuitButtonClicked()
     {
+        if (mainMenuSceneName == SaveManager.MapScene && ShopManager.Instance)
+        {
+            ShopManager.Instance.OnLeaveShopClicked();
+            return;
+        }
         if (CombatStatsManager.Instance != null)
         {
             // 调用 CombatStatsManager 进行快照打包并退出[cite: 8]

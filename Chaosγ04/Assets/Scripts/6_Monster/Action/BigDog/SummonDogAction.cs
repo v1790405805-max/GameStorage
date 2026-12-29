@@ -37,6 +37,17 @@ public sealed class SummonDogAction : MonsterActionBase
 
     private Coroutine summonCoroutine;
     private int lastTriggeredRound = int.MinValue;
+    internal int LastRound { get => lastTriggeredRound; set => lastTriggeredRound = value; }
+
+    internal MonsterIdentityManager RestoreDog(MonsterStateSnapshot saved)
+    {
+        var dog = Instantiate(dogPrefab, saved.position, saved.rotation);
+        var identity = dog.GetComponentInChildren<MonsterIdentityManager>(true);
+        identity.SummonedBy = saved.summonedBy;
+        identity.monsterId = saved.monsterId;
+        RegisterSummonedDog(dog);
+        return identity;
+    }
     private MonsterIdentityManager selfIdentity;
 
     public bool IsOnCooldown
@@ -164,6 +175,8 @@ public sealed class SummonDogAction : MonsterActionBase
             spawnCell.transform.position,
             dogPrefab.transform.rotation);
 
+        var identity = dogInstance.GetComponentInChildren<MonsterIdentityManager>(true);
+        if (identity) identity.SummonedBy = GetComponentInParent<MonsterIdentityManager>().SaveKey;
         RegisterSummonedDog(dogInstance);
     }
 

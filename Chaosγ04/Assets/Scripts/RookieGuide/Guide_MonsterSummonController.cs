@@ -54,6 +54,14 @@ public sealed class Guide_MonsterSummonController : MonoBehaviour
         SubscribeToDeaths();
     }
 
+    internal void RestoreDeployment()
+    {
+        if (!AreAllFirstWaveMonstersDefeated()) return;
+        waveTriggered = true;
+        UnsubscribeFromDeaths();
+        ReleaseDeferredReinforcementManagers();
+    }
+
     private void OnTurnSnapshotRestored()
     {
         // Rewinding across the first wave must also re-arm its reinforcements.

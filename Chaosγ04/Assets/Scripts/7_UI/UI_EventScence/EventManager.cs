@@ -108,6 +108,8 @@ public class EventManager : MonoBehaviour
         Instance = this;
     }
 
+    internal int SelectedChoice { get; private set; } = -1;
+
     private void Start()
     {
         InitEventUI();
@@ -119,7 +121,16 @@ public class EventManager : MonoBehaviour
             leaveButton.onClick.AddListener(OnLeaveClicked);
         }
 
+        var save = SaveManager.Pending;
+        if (save != null && (save.stage != SaveStage.Event || save.choice >= choices.Count))
+        {
+            SaveManager.AbortRestore(new System.IO.InvalidDataException("Event choices changed"));
+            return;
+        }
+        if (save != null && save.choice >= 0) ShowResult(save.choice);
         UpdateTopBarData();
+        SaveManager.Ready();
+        SaveManager.Checkpoint();
     }
 
     /// <summary>
@@ -173,7 +184,7 @@ public class EventManager : MonoBehaviour
     /// </summary>
     private void OnOptionSelected(int index)
     {
-        if (index < 0 || index >= choices.Count) return;
+        if (SelectedChoice >= 0 || index < 0 || index >= choices.Count) return;
         EventChoice selectedChoice = choices[index];
 
         // 1. 结算全局资产 (扣生命上限、扣当前生命并补齐、加金币)
@@ -191,6 +202,14 @@ public class EventManager : MonoBehaviour
             }
         }
 
+        ShowResult(index);
+        SaveManager.Checkpoint();
+    }
+
+    private void ShowResult(int index)
+    {
+        SelectedChoice = index;
+        var selectedChoice = choices[index];
         // 2. 更新 TopBar 显示
         UpdateTopBarData();
 
@@ -265,6 +284,7 @@ public class EventManager : MonoBehaviour
     private void OnLeaveClicked()
     {
         RunDataManager.Instance?.CompleteCurrentNode();
+        SaveManager.Travel(mapSceneName);
         SceneManager.LoadScene(mapSceneName);
     }
 }

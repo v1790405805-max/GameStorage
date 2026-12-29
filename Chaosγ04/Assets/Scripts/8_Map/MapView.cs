@@ -39,6 +39,8 @@ public class MapView : MonoBehaviour
     {
         if (mapGenerator == null) return;
         mapGenerator.EnsureMap();
+        SaveManager.Ready();
+        if (mapGenerator.currentMapData != null) SaveManager.Checkpoint();
         DrawMapUI();
         StartCoroutine(InstantCenterOnCurrentFloor());
     }

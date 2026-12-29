@@ -559,7 +559,7 @@ public sealed class GuideManager : MonoBehaviour
         ResolveGuideReferences();
         InitializeGuideCardDrawBlocking();
 
-        if (!startGuideAutomatically)
+        if (guideSkipDrawBlockForSavedGame || !startGuideAutomatically)
         {
             yield break;
         }
@@ -720,7 +720,30 @@ public sealed class GuideManager : MonoBehaviour
         }
     }
 
-    public bool StartGuide()
+    internal bool CanCheckpoint => !guideInitialCardDrawBlockApplied &&
+        (!guideSequenceActive || !guideBehaviorRunning || !guideCoreActionCompleted);
+
+    internal void CaptureGuide(SaveData data)
+    {
+        data.guideIndex = guideSequenceActive ? guideBehaviorIndex : -1;
+        data.guideKills = new List<string>(killedMonsterNames);
+    }
+
+    internal void ResumeGuide(SaveData data)
+    {
+        // An auto-start guide has no current step after it finishes.
+        int completed = data.guideIndex < 0 && startGuideAutomatically
+            ? guideBehaviors.Count
+            : data.guideIndex;
+        if (completed > 0 && GuideUIManger.Instance)
+            GuideUIManger.Instance.RestoreUnlockedUI(guideBehaviors, completed);
+
+        if (data.guideIndex >= 0) BeginAt(data.guideIndex, data.guideKills);
+    }
+
+    public bool StartGuide() => BeginAt(0, null);
+
+    private bool BeginAt(int index, List<string> kills)
     {
         ResolveGuideReferences();
 
@@ -732,7 +755,8 @@ public sealed class GuideManager : MonoBehaviour
 
         StopGuide();
         guideSequenceActive = true;
-        guideBehaviorIndex = 0;
+        guideBehaviorIndex = index;
+        if (kills != null) killedMonsterNames.UnionWith(kills);
         guideBehaviorRunning = false;
         guideCurrentBehavior = null;
         guideWaitingForTriggerAnnounced = false;
@@ -1791,6 +1815,7 @@ public sealed class GuideManager : MonoBehaviour
             return;
         }
 
+        bool firstDeal = guideCardDrawActionStarted && guideCardDrawActionCompleted;
         GuideBehavior completedBehavior = guideCurrentBehavior;
         EndGuideScope();
         guideBehaviorRunning = false;
@@ -1810,6 +1835,12 @@ public sealed class GuideManager : MonoBehaviour
         }
 
         GuideBehaviorCompleted?.Invoke(completedBehavior);
+        if (firstDeal && SLManager.Instance && TurnManager.Instance.IsPlayerActionPhase)
+        {
+            // The introductory guide can hold the initial draw for several steps.
+            SLManager.Instance.CaptureSnapshot();
+            SaveManager.Checkpoint();
+        }
 
         if (!guideSequenceActive)
         {

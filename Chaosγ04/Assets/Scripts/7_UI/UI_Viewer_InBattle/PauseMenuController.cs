@@ -86,13 +86,15 @@ public class PauseMenuController : MonoBehaviour
     }
 
     /// <summary>
-    /// 【手动绑定】开关弹窗（绑定给 TopBar 上的 HomeButton）
+    /// 【手动绑定】开关弹窗（绑定给 TopBar 上的 ExitButton）
     /// </summary>
     public void TogglePauseMenu()
     {
         if (GameSettingsManager.InputBlocked) return;
         if (pausePanel == null || canvasGroup == null) return;
 
+        canvasGroup.DOKill();
+        pausePanel.transform.DOKill();
         isPaused = !isPaused;
 
         if (isPaused)
@@ -104,7 +106,7 @@ public class PauseMenuController : MonoBehaviour
             if (saveAndExitButton != null)
             {
                 bool moving = IsUnitMoving();
-                saveAndExitButton.interactable = !moving;
+                saveAndExitButton.interactable = !moving && SaveManager.CanSave();
                 if (moving)
                 {
                     Debug.LogWarning("[PauseMenu] 监测到单位移动中，已禁用保存并退出按钮。");
@@ -146,32 +148,14 @@ public class PauseMenuController : MonoBehaviour
 
     public void OnAbandonButtonPressed()
     {
+        if (!isPaused || !SaveManager.Abandon()) return;
         Time.timeScale = 1f;
-
-        // 1. 清理战斗管理器的残留数据
-        if (CombatStatsManager.Instance != null)
-        {
-            CombatStatsManager.Instance.hasSavedGame = false;
-            CombatStatsManager.Instance.savedMonsters.Clear();
-            CombatStatsManager.Instance.savedHand.Clear();
-            CombatStatsManager.Instance.savedDrawPile.Clear();
-            CombatStatsManager.Instance.savedDiscardPile.Clear();
-            CombatStatsManager.Instance.savedExhaustPile.Clear();
-            CombatStatsManager.Instance.savedTurnStartSnapshot = null;
-            CombatStatsManager.Instance.savedOrientation = Vector2Int.zero;
-
-        }
-
-        // =====================================================================
-        // 【核心修复 1】清理全局数据管理器的大地图进度与历史数据！
-        // 这样回到主菜单再开新局时，大地图就会重新生成并重置到起点。
-        // =====================================================================
+        CombatStatsManager.Instance.hasSavedGame = false;
         if (RunDataManager.Instance != null)
         {
             RunDataManager.Instance.ResetRunData();
         }
 
-        Debug.Log("[PauseMenu] 玩家选择放弃游戏，已清空战斗存档与大地图进度，并返回主菜单。");
         SceneManager.LoadScene(mainMenuSceneName);
     }
 
@@ -180,24 +164,14 @@ public class PauseMenuController : MonoBehaviour
     /// </summary>
     public void OnSaveAndExitButtonPressed()
     {
-        // 【双重校验】防错拦截
+        if (!isPaused) return;
         if (IsUnitMoving())
         {
             Debug.LogWarning("[PauseMenu] 角色或单位正在移动中，无法进行保存退出！");
             return;
         }
 
-        Time.timeScale = 1f;
-
-        if (CombatStatsManager.Instance != null)
-        {
-            CombatStatsManager.Instance.SaveCombatAndExit(mainMenuSceneName);
-        }
-        else
-        {
-            Debug.LogError("[PauseMenu] 未找到 CombatStatsManager 实例，强行返回主菜单。");
-            SceneManager.LoadScene(mainMenuSceneName);
-        }
+        SaveManager.SaveAndExit(mainMenuSceneName);
     }
 
     private void OnDestroy()

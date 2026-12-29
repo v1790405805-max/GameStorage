@@ -71,6 +71,12 @@ public class MonsterStats : MonoBehaviour, IDamageable
     private MonsterDeathController deathController;
     private bool isDead;
 
+    internal void RestoreHealth(int hp)
+    {
+        currentHp = hp;
+        isDead = hp <= 0;
+    }
+
     private void Awake()
     {
         // 游戏一开始，立即给当前血量赋最大值

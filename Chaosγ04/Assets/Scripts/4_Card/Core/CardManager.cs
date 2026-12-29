@@ -91,7 +91,8 @@ public class CardManager : MonoBehaviour
         Instance = Instance == null ? this : Instance;
         actionManager = CardActionManager.EnsureOn(this);
         AbilityCore.BeginCombat();
-        InitializeDeck();
+        if (SaveManager.Active) cardDeckData = RunDataManager.Instance.initialDeckConfig;
+        if (!CombatStatsManager.Instance.hasSavedGame) InitializeDeck();
     }
 
     private void OnDestroy()

@@ -1,0 +1,2 @@
+# Each checkpoint is a single snapshot. Resolve divergent saves as whole files.
+RunSave*.json -merge

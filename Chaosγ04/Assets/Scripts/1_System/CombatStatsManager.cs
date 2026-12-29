@@ -5,22 +5,13 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
 [Serializable]
-public struct MonsterSaveData
-{
-    public string monsterId;
-    public MonsterIdentityManager.MonsterFaction monsterFaction;
-    public Vector3 position;
-    public int hp;
-    [FormerlySerializedAs("block")]
-    public int armor;
-    [FormerlySerializedAs("attackCycleIndex")]
-    public int combatCycleIndex;
-}
-
-[Serializable]
 public class MonsterStateSnapshot
 {
     public string monsterId;
+    public string key, summonedBy;
+    public int lastSummonRound, actionOrder;
+    public bool baselineApplied;
+    public List<MonsterHateSystem.SavedScore> hate = new();
     public MonsterIdentityManager.MonsterFaction faction;
     public Vector3 position;
     public Quaternion rotation;
@@ -44,6 +35,11 @@ public class MonsterStateSnapshot
         }
 
         snapshot.monsterId = monster.monsterId;
+        snapshot.key = monster.SaveKey;
+        snapshot.actionOrder = TurnManager.Instance.ActionOrder(monster);
+        snapshot.summonedBy = monster.SummonedBy;
+        snapshot.lastSummonRound = monster.GetComponentInChildren<SummonDogAction>(true)?.LastRound ?? int.MinValue;
+        monster.GetComponent<MonsterHateSystem>()?.CaptureScores(snapshot);
         snapshot.faction = monster.faction;
         snapshot.position = monster.transform.position;
         snapshot.rotation = monster.transform.rotation;
@@ -52,6 +48,7 @@ public class MonsterStateSnapshot
         MonsterStats stats = monster.GetComponentInChildren<MonsterStats>(true);
         if (stats != null)
         {
+            if (stats.IsDead) snapshot.activeSelf = false;
             snapshot.maxHp = stats.maxHp;
             snapshot.currentHp = stats.currentHp;
             snapshot.currentArmor = stats.currentArmor;
@@ -76,6 +73,11 @@ public class MonsterStateSnapshot
             return;
         }
 
+        var summon = monster.GetComponentInChildren<SummonDogAction>(true);
+        if (summon) summon.LastRound = lastSummonRound;
+        if (!string.IsNullOrEmpty(monsterId)) monster.monsterId = monsterId;
+        // Enabling a dormant reinforcement runs Awake, which initializes HP.
+        if (activeSelf) monster.gameObject.SetActive(true);
         Transform monsterTransform = monster.transform;
         monsterTransform.SetPositionAndRotation(position, rotation);
 
@@ -83,7 +85,7 @@ public class MonsterStateSnapshot
         if (stats != null)
         {
             stats.maxHp = maxHp;
-            stats.currentHp = currentHp;
+            stats.RestoreHealth(currentHp);
             stats.currentArmor = currentArmor;
             stats.mobility = mobility;
             stats.SetAttackBuff(attackBuff);
@@ -94,6 +96,10 @@ public class MonsterStateSnapshot
         combatCycle?.RestoreIndex(combatCycleIndex);
 
         monster.gameObject.SetActive(activeSelf);
+        var hateSystem = monster.GetComponent<MonsterHateSystem>();
+        if (!hateSystem && (baselineApplied || hate.Count > 0))
+            hateSystem = MonsterHateSystem.EnsureOn(monster);
+        if (hateSystem) hateSystem.RestoreScores(this);
 
         if (activeSelf)
         {
@@ -121,6 +127,9 @@ public class MonsterStateSnapshot
 [Serializable]
 public class TurnStartSnapshotData
 {
+    public List<string> handIds, drawIds, discardIds, exhaustIds, specialIds;
+    public List<CollapsedCell.State> cells;
+    public int maxEnergy, maxActionPoint;
     public BattleConditionManager.Progress battleProgress;
     // ==========================================
     // 【核心新增】快照里要存回合数
@@ -135,11 +144,11 @@ public class TurnStartSnapshotData
     public int sturdy;
     public int attackBuff;
     public int comboCount;
-    public List<CardData> hand = new List<CardData>();
-    public List<CardData> drawPile = new List<CardData>();
-    public List<CardData> discardPile = new List<CardData>();
-    public List<CardData> exhaustPile = new List<CardData>();
-    public List<CardData> specialCards = new List<CardData>();
+    [NonSerialized] public List<CardData> hand = new List<CardData>();
+    [NonSerialized] public List<CardData> drawPile = new List<CardData>();
+    [NonSerialized] public List<CardData> discardPile = new List<CardData>();
+    [NonSerialized] public List<CardData> exhaustPile = new List<CardData>();
+    [NonSerialized] public List<CardData> specialCards = new List<CardData>();
     public Vector3 playerPosition;
     public Quaternion playerRotation;
     public Vector2Int orientation;
@@ -196,19 +205,6 @@ public class CombatStatsManager : MonoBehaviour
 
     [Header("--- 战斗中途存档快照 (Save & Quit 数据) ---")]
     public bool hasSavedGame = false;
-    public string savedSceneName;
-    public Vector3 savedPlayerPosition;
-    public List<MonsterSaveData> savedMonsters = new List<MonsterSaveData>();
-    public List<CardData> savedHand = new List<CardData>();
-    public List<CardData> savedDrawPile = new List<CardData>();
-    public List<CardData> savedDiscardPile = new List<CardData>();
-    public List<CardData> savedExhaustPile = new List<CardData>();
-    public TurnStartSnapshotData savedTurnStartSnapshot;
-    public BattleConditionManager.Progress savedBattleProgress;
-    public Vector2Int savedOrientation;
-    public int savedSturdy;
-    public int savedAttackBuff;
-    public int savedComboCount;
 
     [Range(0f, 1f)] public float armorRetentionRate = 0.5f;
     public event Action<int, int> OnArmorDecayed;
@@ -247,16 +243,11 @@ public class CombatStatsManager : MonoBehaviour
         currentEnergy = maxEnergy;
         currentActionPoint = maxActionPoint;
         currentArmor = 0;
-        savedSturdy = 0;
-        savedAttackBuff = 0;
-        savedComboCount = 0;
         PlayerBuffManager.Instance?.ResetForNewLevel();
         Orientation = Vector2Int.zero;
         Horizontal = 0f;
         Vertical = 0f;
-        savedOrientation = Vector2Int.zero;
         hasSavedGame = false;
-        savedTurnStartSnapshot = null;
         ResetUsedActionPointCount();
         TriggerStatsChanged();
         Debug.Log("[CombatStatsManager] 战斗属性已初始化（全新战斗）。");
@@ -470,106 +461,7 @@ public class CombatStatsManager : MonoBehaviour
     /// </summary>
     public void SaveCombatAndExit(string mainMenuSceneName = "0_MainMenu_Scene")
     {
-        if (CardManager.Instance != null &&
-            CardManager.Instance.IsCardActionInProgress)
-        {
-            Debug.LogWarning("[CombatStatsManager] 卡牌行动期间不能保存并退出。");
-            return;
-        }
-
-        savedSceneName = SceneManager.GetActiveScene().name;
-
-        MonsterIdentityManager[] allMonsters = FindObjectsByType<MonsterIdentityManager>(FindObjectsSortMode.None);
-
-        var battle = BattleConditionManager.Instance;
-        if (battle == null || battle.HasWon)
-        {
-            hasSavedGame = false;
-            savedMonsters.Clear();
-            savedHand.Clear();
-            savedDrawPile.Clear();
-            savedDiscardPile.Clear();
-            savedExhaustPile.Clear();
-            savedTurnStartSnapshot = null;
-            savedOrientation = Vector2Int.zero;
-            savedSturdy = 0;
-            savedAttackBuff = 0;
-            savedComboCount = 0;
-            PlayerBuffManager.Instance?.ResetForNewLevel();
-            Debug.Log("【CombatStatsManager】当前处于大地图或非战斗状态，已清理战斗残留标记，安全退回主菜单。");
-            SceneManager.LoadScene(mainMenuSceneName);
-            return;
-        }
-
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null) savedPlayerPosition = playerObj.transform.root.position;
-
-        // 只保存逻辑朝向，H/V 始终由 Orientation 派生。
-        CapturePlayerOrientation();
-        savedOrientation = Orientation;
-        savedSturdy = PlayerBuffManager.Instance != null
-            ? PlayerBuffManager.Instance.Sturdy
-            : 0;
-        savedAttackBuff = PlayerBuffManager.Instance != null
-            ? PlayerBuffManager.Instance.AttackBuff
-            : 0;
-        savedComboCount = CardManager.Instance != null
-            ? CardManager.Instance.CardsPlayedThisTurn
-            : 0;
-
-        savedMonsters.Clear();
-        foreach (var monster in allMonsters)
-        {
-            MonsterStats stats = monster.GetComponent<MonsterStats>();
-            int currentHp = stats != null ? stats.currentHp : 20;
-            int currentArmor = stats != null ? stats.currentArmor : 0;
-            MonsterCombatCycleAction combatCycle =
-                monster.GetComponentInChildren<MonsterCombatCycleAction>(true);
-
-            savedMonsters.Add(new MonsterSaveData
-            {
-                monsterId = monster.monsterId,
-                monsterFaction = monster.faction,
-                position = monster.transform.position,
-                hp = currentHp,
-                armor = currentArmor,
-                combatCycleIndex = combatCycle != null
-                    ? combatCycle.CurrentIndex
-                    : 0
-            });
-        }
-
-        if (CardManager.Instance != null)
-        {
-            savedHand = CloneCardList(CardManager.Instance.hand);
-            savedDrawPile = CloneCardList(CardManager.Instance.drawPile);
-            savedDiscardPile = CloneCardList(CardManager.Instance.discardPile);
-            savedExhaustPile = CloneCardList(CardManager.Instance.exhaustPile);
-        }
-
-        if (SLManager.Instance != null && SLManager.Instance.HasSnapshot)
-        {
-            savedTurnStartSnapshot = SLManager.Instance.ExportSnapshotData();
-        }
-        else
-        {
-            savedTurnStartSnapshot = null;
-        }
-
-        savedBattleProgress = battle.CaptureProgress();
-        hasSavedGame = true;
-        Debug.Log("【CombatStatsManager】战斗快照打包完毕，安全退回主菜单。");
-        SceneManager.LoadScene(mainMenuSceneName);
-    }
-
-    private List<CardData> CloneCardList(List<CardData> source)
-    {
-        List<CardData> result = new List<CardData>();
-        foreach (var card in source)
-        {
-            if (card != null) result.Add(card.Clone());
-        }
-        return result;
+        SaveManager.SaveAndExit(mainMenuSceneName);
     }
 
     public void ResetForNewTurn(bool decayArmor)

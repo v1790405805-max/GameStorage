@@ -109,6 +109,7 @@ public class ShopManager : MonoBehaviour
 
     private void Awake()
     {
+        if (!enabled) return;
         Instance = this;
         AutoBindSlotsIfNeeded();
     }
@@ -153,8 +154,14 @@ public class ShopManager : MonoBehaviour
             removeCardPanel.SetActive(false);
         }
 
-        GenerateShopInventory();
-        RefreshShopInteractiveState();
+        try
+        {
+            GenerateShopInventory();
+            RefreshShopInteractiveState();
+            SaveManager.Ready();
+            SaveManager.Checkpoint();
+        }
+        catch (System.Exception e) { SaveManager.AbortRestore(e); }
     }
 
     private void OnDestroy()
@@ -210,13 +217,30 @@ public class ShopManager : MonoBehaviour
         }
     }
 
+    internal void CaptureShop(SaveData data)
+    {
+        data.removalUsed = hasUsedRemoveService;
+        data.offers = cardSlots.ConvertAll(s => new ShopOffer
+        {
+            id = s.assignedCard?.cardID, original = s.basePrice, price = s.finalPrice,
+            sold = s.isSold, discount = s.isDiscounted
+        });
+    }
+
     public void GenerateShopInventory()
     {
+        var save = SaveManager.Pending;
+        if (save != null)
+        {
+            if (save.stage != SaveStage.Shop || save.offers.Count != cardSlots.Count)
+                throw new System.IO.InvalidDataException("Shop layout changed");
+            hasUsedRemoveService = save.removalUsed;
+        }
         List<CardData> pool = GetAvailableCardPool();
         if (pool.Count == 0 || cardPrefab == null) return;
 
         List<CardData> candidates = new List<CardData>(pool);
-        for (int i = 0; i < candidates.Count; i++)
+        for (int i = 0; save == null && i < candidates.Count; i++)
         {
             int rand = Random.Range(i, candidates.Count);
             (candidates[i], candidates[rand]) = (candidates[rand], candidates[i]);
@@ -231,20 +255,23 @@ public class ShopManager : MonoBehaviour
 
             if (slot.spawnedCardObj != null) Destroy(slot.spawnedCardObj);
 
-            if (i >= candidates.Count)
+            var offer = save?.offers[i];
+            if (offer != null ? string.IsNullOrEmpty(offer.id) : i >= candidates.Count)
             {
                 if (slot.buyButton != null) slot.buyButton.gameObject.SetActive(false);
                 if (slot.priceIcon != null) slot.priceIcon.SetActive(false);
                 continue;
             }
 
-            CardData data = candidates[i];
+            CardData data = offer != null ? SaveManager.Catalog.Get(offer.id) : candidates[i];
             slot.assignedCard = data;
-            slot.basePrice = Random.Range(minBasePrice, maxBasePrice + 1);
+            slot.basePrice = offer?.original ?? Random.Range(minBasePrice, maxBasePrice + 1);
 
-            slot.isDiscounted = (Random.value < discountChance);
+            slot.isDiscounted = offer?.discount ?? (Random.value < discountChance);
             slot.finalPrice = slot.isDiscounted ? Mathf.RoundToInt(slot.basePrice * discountRate) : slot.basePrice;
-            slot.isSold = false;
+            if (offer != null) slot.finalPrice = offer.price;
+            slot.isSold = offer?.sold ?? false;
+            if (slot.isSold) continue;
 
             if (slot.priceIcon != null) slot.priceIcon.SetActive(true);
 
@@ -354,6 +381,7 @@ public class ShopManager : MonoBehaviour
         {
             RunDataManager.Instance.AddCardToGlobalDeck(slot.assignedCard);
             slot.isSold = true;
+            SaveManager.Checkpoint();
 
             if (slot.spawnedCardObj != null)
             {
@@ -377,7 +405,7 @@ public class ShopManager : MonoBehaviour
 
         foreach (var slot in cardSlots)
         {
-            if (slot.buyButton == null) continue;
+            if (slot.buyButton == null || !slot.assignedCard) continue;
 
             if (slot.isSold)
             {
@@ -611,6 +639,7 @@ public class ShopManager : MonoBehaviour
         {
             RunDataManager.Instance.RemoveCardFromGlobalDeck(cardToRemove);
             hasUsedRemoveService = true;
+            SaveManager.Checkpoint();
             Debug.Log($"[ShopManager] ³É¹¦É¾³ý¿¨ÅÆ£º{cardToRemove.cardName}£¬¿Û³ý {removeCardCost}");
 
             CloseRemoveCardSelection();
@@ -663,9 +692,13 @@ public class ShopManager : MonoBehaviour
         return new List<CardData>();
     }
 
+    private bool leaving;
     public void OnLeaveShopClicked()
     {
+        if (leaving) return;
+        leaving = true;
         RunDataManager.Instance?.CompleteCurrentNode();
+        SaveManager.Travel(mapSceneName);
         SceneManager.LoadScene(mapSceneName);
     }
 }

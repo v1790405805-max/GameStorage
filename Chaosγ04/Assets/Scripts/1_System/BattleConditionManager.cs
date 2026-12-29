@@ -38,6 +38,8 @@ public class BattleConditionManager : MonoBehaviour
     public event Action<ConditionType, CellManager> ConditionCompleted;
     public event Action BattleWon;
     public bool HasWon { get; private set; }
+    internal bool IsSettling => isBattleEnded || (landedCell != null && evaluationPending) ||
+        lastDeathFrame == Time.frameCount;
 
     [Header("胜利条件")]
     [SerializeField, InspectorName("组合方式")] private Combination combination;
@@ -164,7 +166,7 @@ public class BattleConditionManager : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!evaluationPending || isBattleEnded || conditions.Count == 0) return;
+        if (SaveManager.Pending != null || !evaluationPending || isBattleEnded || conditions.Count == 0) return;
 
         // Other death listeners can start a new wave during the same frame.
         if (lastDeathFrame == Time.frameCount ||
@@ -283,7 +285,12 @@ public class BattleConditionManager : MonoBehaviour
         if (RunDataManager.Instance != null && RunDataManager.Instance.currentNodeType == MapNodeType.Boss)
         {
             string destination = RunDataManager.Instance.FinishBoss(mapSceneName);
-            if (!string.IsNullOrEmpty(destination)) SceneManager.LoadScene(destination);
+            if (!string.IsNullOrEmpty(destination))
+            {
+                if (run.pendingVictorySummary) SaveManager.End();
+                else SaveManager.Travel(destination);
+                SceneManager.LoadScene(destination);
+            }
             return;
         }
 
@@ -293,10 +300,17 @@ public class BattleConditionManager : MonoBehaviour
             Debug.LogWarning("[战斗结算] 未绑定 Reward UI，无法显示胜利奖励。", this);
     }
 
+    internal void RestoreReward(List<CardData> cards)
+    {
+        isBattleEnded = HasWon = true;
+        rewardUI.ShowRewardCards(cards);
+    }
+
     public void TriggerDefeat()
     {
         if (isBattleEnded) return;
         isBattleEnded = true;
+        SaveManager.End();
         Debug.Log("【战斗结束】玩家失败！");
         if (rewardUI != null) rewardUI.ShowDefeat();
     }

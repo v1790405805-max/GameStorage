@@ -1,0 +1,957 @@
+{
+    "saveVersion": 1,
+    "abandoned": false,
+    "gameVersion": "0.1.0",
+    "savedUtc": "2026-12-29T13:11:29.4755009Z",
+    "scene": "2_Battle_Scene_Map001",
+    "stage": 2,
+    "run": {
+        "chapter": 0,
+        "floor": -1,
+        "hp": 50,
+        "maxHP": 50,
+        "currency": 66,
+        "kills": 1,
+        "damage": 12,
+        "tutorial": false,
+        "hasMap": false,
+        "map": {
+            "chapterName": "",
+            "isFinalChapter": false,
+            "floors": []
+        },
+        "visited": [],
+        "next": [],
+        "deck": [
+            "1001",
+            "1001",
+            "1001",
+            "1001",
+            "2001",
+            "2001",
+            "2001",
+            "1002",
+            "5101",
+            "5402"
+        ],
+        "pending": "",
+        "nodeType": 0
+    },
+    "battle": {
+        "handIds": [
+            "1001",
+            "1001",
+            "2001",
+            "1002",
+            "5101"
+        ],
+        "drawIds": [],
+        "discardIds": [
+            "1001",
+            "1001",
+            "5402",
+            "2001",
+            "2001"
+        ],
+        "exhaustIds": [],
+        "specialIds": [],
+        "cells": [],
+        "maxEnergy": 3,
+        "maxActionPoint": 5,
+        "battleProgress": {
+            "step": 0,
+            "hadDeath": true,
+            "kills": [
+                false,
+                false
+            ]
+        },
+        "roundCount": 2,
+        "hp": 50,
+        "armor": 0,
+        "energy": 3,
+        "actionPoint": 5,
+        "usedActionPointCount": 0,
+        "sturdy": 0,
+        "attackBuff": 0,
+        "comboCount": 0,
+        "playerPosition": {
+            "x": -4.506999969482422,
+            "y": 0.820000171661377,
+            "z": -6.7569990158081059
+        },
+        "playerRotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+        },
+        "orientation": {
+            "x": 1,
+            "y": 0
+        },
+        "monsters": [
+            {
+                "monsterId": "Robot_5",
+                "key": "Monster_SciFi#0/4",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": 4.48799991607666,
+                    "y": 3.1600000858306886,
+                    "z": -0.6499999761581421
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_2",
+                "key": "Monster_SciFi#0/1",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": 0,
+                "baselineApplied": true,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -4.5,
+                    "y": 0.8200002908706665,
+                    "z": -3.75
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": -4.371138828673793e-8
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 10,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 1
+            },
+            {
+                "monsterId": "",
+                "key": "Monster_Wayward#0/0",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 1,
+                "position": {
+                    "x": -16.16878890991211,
+                    "y": 1.3199999332427979,
+                    "z": 7.76099967956543
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": false,
+                "maxHp": 60,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 2,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_Leader",
+                "key": "Monster_Wayward#0/2",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -0.7200000286102295,
+                    "y": 4.909999847412109,
+                    "z": 6.829999923706055
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 30,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 3,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_5",
+                "key": "Monster_Wayward#0/7",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": 5.279999732971191,
+                    "y": 4.894000053405762,
+                    "z": -0.6700000762939453
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_1",
+                "key": "Monster_Wayward#0/3",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -3.7200000286102297,
+                    "y": 0.9469999670982361,
+                    "z": -5.170000076293945
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_3",
+                "key": "Monster_SciFi#0/2",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": 1,
+                "baselineApplied": true,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -3.0,
+                    "y": 0.820000171661377,
+                    "z": -5.25
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": -4.371138828673793e-8
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 10,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_1",
+                "key": "Monster_SciFi#0/0",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [
+                    {
+                        "target": "Player",
+                        "baseline": 0,
+                        "hits": 10
+                    }
+                ],
+                "faction": 2,
+                "position": {
+                    "x": -2.999000072479248,
+                    "y": 0.800000011920929,
+                    "z": -5.199999809265137
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_2",
+                "key": "Monster_Wayward#0/4",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -6.720000267028809,
+                    "y": 0.9259999394416809,
+                    "z": 0.8299999237060547
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "RobotEilte_1",
+                "key": "Monster_SciFi#0/5",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -3.01200008392334,
+                    "y": 3.1600000858306886,
+                    "z": 5.25
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 40,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_4",
+                "key": "Monster_Wayward#0/6",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": 3.7799999713897707,
+                    "y": 4.894000053405762,
+                    "z": -2.1700000762939455
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_4",
+                "key": "Monster_SciFi#0/3",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": 2.98799991607666,
+                    "y": 3.1600000858306886,
+                    "z": -2.1500000953674318
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_Lair",
+                "key": "Monster_Wayward#0/1",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -7.168789863586426,
+                    "y": 1.3199999332427979,
+                    "z": 9.26099967956543
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": false,
+                "maxHp": 1,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 0,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_3",
+                "key": "Monster_Wayward#0/5",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -3.7200000286102297,
+                    "y": 0.9259999990463257,
+                    "z": 0.8299999237060547
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            }
+        ]
+    },
+    "turnStart": {
+        "handIds": [
+            "1001",
+            "1001",
+            "2001",
+            "1002",
+            "5101"
+        ],
+        "drawIds": [],
+        "discardIds": [
+            "1001",
+            "1001",
+            "5402",
+            "2001",
+            "2001"
+        ],
+        "exhaustIds": [],
+        "specialIds": [],
+        "cells": [],
+        "maxEnergy": 3,
+        "maxActionPoint": 5,
+        "battleProgress": {
+            "step": 0,
+            "hadDeath": true,
+            "kills": [
+                false,
+                false
+            ]
+        },
+        "roundCount": 2,
+        "hp": 50,
+        "armor": 0,
+        "energy": 3,
+        "actionPoint": 5,
+        "usedActionPointCount": 0,
+        "sturdy": 0,
+        "attackBuff": 0,
+        "comboCount": 0,
+        "playerPosition": {
+            "x": -4.506999969482422,
+            "y": 0.820000171661377,
+            "z": -6.7569990158081059
+        },
+        "playerRotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+        },
+        "orientation": {
+            "x": 1,
+            "y": 0
+        },
+        "monsters": [
+            {
+                "monsterId": "Robot_5",
+                "key": "Monster_SciFi#0/4",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": 4.48799991607666,
+                    "y": 3.1600000858306886,
+                    "z": -0.6499999761581421
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_2",
+                "key": "Monster_SciFi#0/1",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": 0,
+                "baselineApplied": true,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -4.5,
+                    "y": 0.8200002908706665,
+                    "z": -3.75
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": -4.371138828673793e-8
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 10,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 1
+            },
+            {
+                "monsterId": "",
+                "key": "Monster_Wayward#0/0",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 1,
+                "position": {
+                    "x": -16.16878890991211,
+                    "y": 1.3199999332427979,
+                    "z": 7.76099967956543
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": false,
+                "maxHp": 60,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 2,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_Leader",
+                "key": "Monster_Wayward#0/2",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -0.7200000286102295,
+                    "y": 4.909999847412109,
+                    "z": 6.829999923706055
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 30,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 3,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_5",
+                "key": "Monster_Wayward#0/7",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": 5.279999732971191,
+                    "y": 4.894000053405762,
+                    "z": -0.6700000762939453
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_1",
+                "key": "Monster_Wayward#0/3",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -3.7200000286102297,
+                    "y": 0.9469999670982361,
+                    "z": -5.170000076293945
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_3",
+                "key": "Monster_SciFi#0/2",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": 1,
+                "baselineApplied": true,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -3.0,
+                    "y": 0.820000171661377,
+                    "z": -5.25
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": -4.371138828673793e-8
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 10,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_1",
+                "key": "Monster_SciFi#0/0",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [
+                    {
+                        "target": "Player",
+                        "baseline": 0,
+                        "hits": 10
+                    }
+                ],
+                "faction": 2,
+                "position": {
+                    "x": -2.999000072479248,
+                    "y": 0.800000011920929,
+                    "z": -5.199999809265137
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_2",
+                "key": "Monster_Wayward#0/4",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -6.720000267028809,
+                    "y": 0.9259999394416809,
+                    "z": 0.8299999237060547
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "RobotEilte_1",
+                "key": "Monster_SciFi#0/5",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": -3.01200008392334,
+                    "y": 3.1600000858306886,
+                    "z": 5.25
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 40,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_4",
+                "key": "Monster_Wayward#0/6",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": 3.7799999713897707,
+                    "y": 4.894000053405762,
+                    "z": -2.1700000762939455
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Robot_4",
+                "key": "Monster_SciFi#0/3",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 2,
+                "position": {
+                    "x": 2.98799991607666,
+                    "y": 3.1600000858306886,
+                    "z": -2.1500000953674318
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 1.0,
+                    "z": 0.0,
+                    "w": 0.0
+                },
+                "activeSelf": false,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_Lair",
+                "key": "Monster_Wayward#0/1",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -7.168789863586426,
+                    "y": 1.3199999332427979,
+                    "z": 9.26099967956543
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": false,
+                "maxHp": 1,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 0,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            },
+            {
+                "monsterId": "Dog_3",
+                "key": "Monster_Wayward#0/5",
+                "summonedBy": "",
+                "lastSummonRound": -2147483648,
+                "actionOrder": -1,
+                "baselineApplied": false,
+                "hate": [],
+                "faction": 0,
+                "position": {
+                    "x": -3.7200000286102297,
+                    "y": 0.9259999990463257,
+                    "z": 0.8299999237060547
+                },
+                "rotation": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0,
+                    "w": 1.0
+                },
+                "activeSelf": true,
+                "maxHp": 10,
+                "currentHp": 0,
+                "currentArmor": 0,
+                "mobility": 4,
+                "attackBuff": 0,
+                "combatCycleIndex": 0
+            }
+        ]
+    },
+    "offers": [],
+    "removalUsed": false,
+    "choice": -1,
+    "rewards": [],
+    "guideIndex": 7,
+    "guideKills": [
+        "Robot_1"
+    ],
+    "endMarker": "complete"
+}

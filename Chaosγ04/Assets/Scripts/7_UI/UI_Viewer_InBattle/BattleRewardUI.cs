@@ -47,12 +47,14 @@ public class BattleRewardUI : MonoBehaviour
         if (defeatPanel != null) defeatPanel.SetActive(true);
     }
 
-    public void ShowVictoryReward()
+    public void ShowVictoryReward() => ShowRewardCards(CardManager.Instance.GetRandomRewardCards(3));
+
+    internal void ShowRewardCards(List<CardData> rewardCards)
     {
         awaitingRewardChoice = true;
         if (victoryPanel != null) victoryPanel.SetActive(true);
 
-        List<CardData> rewardCards = CardManager.Instance.GetRandomRewardCards(3);
+        SaveManager.ShowRewards(rewardCards);
 
         foreach (Transform child in rewardCardContainer)
         {
@@ -175,6 +177,7 @@ public class BattleRewardUI : MonoBehaviour
         if (sceneLoader != null)
         {
             RunDataManager.Instance?.CompleteCurrentNode();
+            SaveManager.Travel(sceneLoader.targetSceneName);
             sceneLoader.LoadTargetScene();
         }
         else

@@ -37,6 +37,29 @@ public class MonsterIdentityManager : MonoBehaviour
 
     [Tooltip("业务层唯一标识，格式为 类型_序号（如 Skeleton_1），由MonsterSystem在注册时自动生成，无需手动填写。")]
     public string monsterId;
+    internal string SummonedBy;
+    string sceneKey;
+    internal string SaveKey => string.IsNullOrEmpty(SummonedBy)
+        ? sceneKey ??= HierarchyKey(transform) : "summon/" + monsterId;
+
+    internal static string HierarchyKey(Transform t)
+    {
+        string path = "";
+        while (t.parent)
+        {
+            path = "/" + t.GetSiblingIndex() + path;
+            t = t.parent;
+        }
+        // Other managers may leave the scene for DontDestroyOnLoad.
+        // Count only roots with this name, so unrelated roots do not shift keys.
+        int ordinal = 0;
+        foreach (GameObject root in t.gameObject.scene.GetRootGameObjects())
+        {
+            if (root.transform == t) break;
+            if (root.name == t.name) ordinal++;
+        }
+        return t.name + "#" + ordinal + path;
+    }
 
     [Tooltip("仅 Dog 阵营有效。勾选后，该怪物会被识别为狗首领；其他阵营会自动清除此标记。")]
     [SerializeField]
