@@ -167,6 +167,12 @@ public class BattleRewardUI : MonoBehaviour
     private void ResolveReward(CardData selectedCard)
     {
         if (!awaitingRewardChoice) return;
+        if (!sceneLoader)
+        {
+            Debug.LogWarning("【BattleRewardUI】未配置 SceneLoader，无法自动转场", this);
+            return;
+        }
+        if (!LoadingManager.CanLoad(sceneLoader.targetSceneName)) return;
         awaitingRewardChoice = false;
 
         if (selectedCard != null && RunDataManager.Instance != null)
@@ -174,15 +180,8 @@ public class BattleRewardUI : MonoBehaviour
             RunDataManager.Instance.AddCardToGlobalDeck(selectedCard);
         }
 
-        if (sceneLoader != null)
-        {
-            RunDataManager.Instance?.CompleteCurrentNode();
-            SaveManager.Travel(sceneLoader.targetSceneName);
-            sceneLoader.LoadTargetScene();
-        }
-        else
-        {
-            Debug.LogWarning("【BattleRewardUI】未配置 SceneLoader，无法自动转场");
-        }
+        RunDataManager.Instance?.CompleteCurrentNode();
+        SaveManager.Travel(sceneLoader.targetSceneName);
+        sceneLoader.LoadTargetScene();
     }
 }

@@ -2,7 +2,7 @@
     "saveVersion": 1,
     "abandoned": false,
     "gameVersion": "0.1.0",
-    "savedUtc": "2026-12-29T13:11:29.4755009Z",
+    "savedUtc": "2026-12-30T13:55:23.7106580Z",
     "scene": "2_Battle_Scene_Map001",
     "stage": 2,
     "run": {
@@ -949,7 +949,7 @@
     "removalUsed": false,
     "choice": -1,
     "rewards": [],
-    "guideIndex": 7,
+    "guideIndex": 6,
     "guideKills": [
         "Robot_1"
     ],

@@ -79,10 +79,9 @@ public class MapNode : MonoBehaviour
     private void OnNodeClicked()
     {
         var run = RunDataManager.Instance;
-        if (run == null || !run.CanEnterNode(Data)) return;
+        if (LoadingManager.IsLoading || run == null || !run.CanEnterNode(Data)) return;
         // Check before reserving the node so another branch can still be selected.
-        if (sceneLoader == null || string.IsNullOrWhiteSpace(Data.targetSceneName) ||
-            !Application.CanStreamedLevelBeLoaded(Data.targetSceneName))
+        if (sceneLoader == null || !LoadingManager.CanLoad(Data.targetSceneName))
         {
             Debug.LogWarning($"[MapNode] 第 {floorIndex + 1} 层无法进入 {Data.targetSceneName}，请检查节点配置及构建列表。", this);
             var label = GetComponentInChildren<TMPro.TMP_Text>();

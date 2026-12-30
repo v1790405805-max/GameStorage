@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using TMPro;
 
 /// <summary>
@@ -76,6 +75,7 @@ public class RunSummaryController : MonoBehaviour
     /// </summary>
     public void OnEndGameClicked()
     {
+        if (!LoadingManager.CanLoad(mainMenuSceneName)) return;
         Time.timeScale = 1f;
 
         // 清理战斗与大地图全局存档
@@ -90,6 +90,6 @@ public class RunSummaryController : MonoBehaviour
         }
 
         Debug.Log("[RunSummary] 通关结束，返回主菜单。");
-        SceneManager.LoadScene(mainMenuSceneName);
+        LoadingManager.Load(mainMenuSceneName);
     }
 }

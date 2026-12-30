@@ -317,7 +317,10 @@ public class TurnManager : MonoBehaviour
                 }
             }
 
-            while (enemyBehaviourDeploymentHolds > 0)
+            // 反击击杀最后一名行动者时，怪物序列会先于反击牌结算结束。
+            // 等待结算和增援都完成，再检查是否还有敌人需要行动。
+            while (enemyBehaviourDeploymentHolds > 0 ||
+                   (CardManager.Instance != null && CardManager.Instance.IsCardActionInProgress))
             {
                 yield return null;
             }
@@ -343,6 +346,12 @@ public class TurnManager : MonoBehaviour
         BattleCameraController.Instance?.SetOverviewMode(false);
         BattleCameraController.Instance?.FocusOnPlayerCell();
         yield return PlayDiscardPhase();
+
+        // 弃牌触发的卡牌效果也必须结算完，否则 SetTurn 会拒绝切换。
+        while (CardManager.Instance != null && CardManager.Instance.IsCardActionInProgress)
+        {
+            yield return null;
+        }
 
         enemyTurnCoroutine = null;
         SetTurn(TurnState.Player);

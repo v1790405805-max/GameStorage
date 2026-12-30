@@ -80,6 +80,7 @@ public sealed class SaveMenuUI : MonoBehaviour
 
     void Update()
     {
+        if (LoadingManager.IsLoading) return;
 #if ENABLE_INPUT_SYSTEM
         if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             Back();

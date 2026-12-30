@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using TMPro;
 using DG.Tweening;
 
@@ -283,8 +282,9 @@ public class EventManager : MonoBehaviour
 
     private void OnLeaveClicked()
     {
+        if (!LoadingManager.CanLoad(mapSceneName)) return;
         RunDataManager.Instance?.CompleteCurrentNode();
         SaveManager.Travel(mapSceneName);
-        SceneManager.LoadScene(mapSceneName);
+        LoadingManager.Load(mapSceneName);
     }
 }

@@ -69,9 +69,9 @@ public static class SaveManager
 
     internal static bool Continue(SaveFileService file)
     {
-        if (Active) return false;
+        if (Active || LoadingManager.IsLoading) return false;
         var d = ReadSlot(file);
-        if (d == null || d.abandoned) return false;
+        if (d == null || d.abandoned || !LoadingManager.CanLoad(d.scene)) return false;
         RunDataManager.Instance.RestoreRunData(d, Catalog);
         current = file;
         transitioning = true;
@@ -79,18 +79,13 @@ public static class SaveManager
         var stats = CombatStatsManager.Instance;
         stats.InitializeCombatStats();
         stats.hasSavedGame = d.stage == SaveStage.Battle || d.stage == SaveStage.Reward;
-        SceneManager.LoadScene(d.scene);
-        return true;
+        return LoadingManager.Load(d.scene);
     }
 
     internal static bool Begin(SaveFileService file, bool overwrite)
     {
         if (Active || (file.Exists && (!overwrite || ReadSlot(file)?.abandoned == true))) return false;
-        if (!Application.CanStreamedLevelBeLoaded(MapGenerator.TutorialScene))
-        {
-            Debug.LogError("Missing tutorial scene: " + MapGenerator.TutorialScene);
-            return false;
-        }
+        if (!LoadingManager.CanLoad(MapGenerator.TutorialScene)) return false;
         var run = RunDataManager.Instance;
         run.ResetRunData();
         CombatStatsManager.Instance.InitializeCombatStats();
@@ -103,8 +98,7 @@ public static class SaveManager
             transitioning = false;
             return false;
         }
-        SceneManager.LoadScene(MapGenerator.TutorialScene);
-        return true;
+        return LoadingManager.Load(MapGenerator.TutorialScene);
     }
 
     internal static bool Delete(SaveFileService file)
@@ -218,6 +212,7 @@ public static class SaveManager
 
     public static bool SaveAndExit(string menu)
     {
+        if (!LoadingManager.CanLoad(menu)) return false;
         if (!Checkpoint())
         {
             Debug.LogWarning("Save unavailable or write failed. Staying in the current scene.");
@@ -225,8 +220,7 @@ public static class SaveManager
         }
         Reset();
         Time.timeScale = 1f;
-        SceneManager.LoadScene(menu);
-        return true;
+        return LoadingManager.Load(menu);
     }
 
     internal static void AbortRestore(Exception failure)
@@ -234,6 +228,6 @@ public static class SaveManager
         Debug.LogException(failure);
         Reset(); // Preserve both files for diagnostics.
         CombatStatsManager.Instance.hasSavedGame = false;
-        SceneManager.LoadScene("0_MainMenu_Scene");
+        LoadingManager.AbortRestore();
     }
 }

@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement; // 引入场景管理命名空间
 
 public class SceneLoader : MonoBehaviour
 {
@@ -19,6 +18,6 @@ public class SceneLoader : MonoBehaviour
         }
 
         Debug.Log($"正在从大地图跳转到场景: {targetSceneName}");
-        SceneManager.LoadScene(targetSceneName);
+        LoadingManager.Load(targetSceneName);
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class BattleConditionManager : MonoBehaviour
 {
@@ -285,11 +284,11 @@ public class BattleConditionManager : MonoBehaviour
         if (RunDataManager.Instance != null && RunDataManager.Instance.currentNodeType == MapNodeType.Boss)
         {
             string destination = RunDataManager.Instance.FinishBoss(mapSceneName);
-            if (!string.IsNullOrEmpty(destination))
+            if (!string.IsNullOrEmpty(destination) && LoadingManager.CanLoad(destination))
             {
                 if (run.pendingVictorySummary) SaveManager.End();
                 else SaveManager.Travel(destination);
-                SceneManager.LoadScene(destination);
+                LoadingManager.Load(destination);
             }
             return;
         }

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using TMPro;
 using DG.Tweening;
@@ -296,11 +295,12 @@ public class ShopManager : MonoBehaviour
                 slot.buyButton.gameObject.SetActive(true);
                 slot.buyButton.onClick.RemoveAllListeners();
                 slot.buyButton.onClick.AddListener(() => TryBuyCard(slotIndex));
-                BindHoverEvents(slot, slot.buyButton.gameObject);
+                if (!slot.buyButton.transform.IsChildOf(slot.cardAnchor))
+                    BindHoverEvents(slot, slot.buyButton.gameObject);
             }
 
             BindDirectClick(cardObj, () => TryBuyCard(slotIndex));
-            BindHoverEvents(slot, cardObj);
+            BindHoverEvents(slot, slot.cardAnchor.gameObject);
         }
     }
 
@@ -316,7 +316,7 @@ public class ShopManager : MonoBehaviour
         {
             if (slot.isSold) return;
             slot.cardAnchor.DOKill();
-            slot.cardAnchor.SetAsLastSibling();
+            // 水平布局按兄弟顺序排列商品，悬停时只缩放，不改变槽位顺序。
             slot.cardAnchor.DOScale(slot.originalSlotScale * hoverScaleMultiplier, hoverTweenDuration).SetEase(Ease.OutBack);
         });
         trigger.triggers.Add(enter);
@@ -695,10 +695,10 @@ public class ShopManager : MonoBehaviour
     private bool leaving;
     public void OnLeaveShopClicked()
     {
-        if (leaving) return;
+        if (leaving || !LoadingManager.CanLoad(mapSceneName)) return;
         leaving = true;
         RunDataManager.Instance?.CompleteCurrentNode();
         SaveManager.Travel(mapSceneName);
-        SceneManager.LoadScene(mapSceneName);
+        LoadingManager.Load(mapSceneName);
     }
 }

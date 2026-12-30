@@ -2,7 +2,7 @@
     "saveVersion": 1,
     "abandoned": false,
     "gameVersion": "0.1.0",
-    "savedUtc": "2026-12-29T13:18:15.3552007Z",
+    "savedUtc": "2026-12-30T13:55:39.3938221Z",
     "scene": "2_Battle_Scene_Map001",
     "stage": 2,
     "run": {
@@ -39,20 +39,20 @@
     },
     "battle": {
         "handIds": [
-            "1001",
-            "1001",
+            "2001",
             "2001",
             "1002",
-            "5101"
-        ],
-        "drawIds": [],
-        "discardIds": [
-            "1001",
-            "1001",
             "5402",
-            "2001",
+            "1001"
+        ],
+        "drawIds": [
+            "1001",
+            "1001",
+            "5101",
+            "1001",
             "2001"
         ],
+        "discardIds": [],
         "exhaustIds": [],
         "specialIds": [],
         "cells": [],
@@ -66,8 +66,8 @@
                 false
             ]
         },
-        "roundCount": 2,
-        "hp": 50,
+        "roundCount": 3,
+        "hp": 40,
         "armor": 0,
         "energy": 3,
         "actionPoint": 5,
@@ -131,7 +131,7 @@
                 "position": {
                     "x": -4.5,
                     "y": 0.8200002908706665,
-                    "z": -3.75
+                    "z": -5.25
                 },
                 "rotation": {
                     "x": 0.0,
@@ -142,10 +142,10 @@
                 "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 10,
-                "currentArmor": 0,
+                "currentArmor": 5,
                 "mobility": 4,
                 "attackBuff": 0,
-                "combatCycleIndex": 1
+                "combatCycleIndex": 0
             },
             {
                 "monsterId": "",
@@ -195,7 +195,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 30,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -223,7 +223,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -251,7 +251,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -270,14 +270,14 @@
                 "faction": 2,
                 "position": {
                     "x": -3.0,
-                    "y": 0.820000171661377,
-                    "z": -5.25
+                    "y": 0.8200002908706665,
+                    "z": -6.749999046325684
                 },
                 "rotation": {
                     "x": 0.0,
-                    "y": 1.0,
+                    "y": -0.7071068286895752,
                     "z": 0.0,
-                    "w": -4.371138828673793e-8
+                    "w": 0.7071068286895752
                 },
                 "activeSelf": true,
                 "maxHp": 10,
@@ -341,7 +341,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -397,7 +397,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -481,7 +481,7 @@
                     "z": 0.0,
                     "w": 1.0
                 },
-                "activeSelf": false,
+                "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 0,
                 "currentArmor": 0,
@@ -493,20 +493,20 @@
     },
     "turnStart": {
         "handIds": [
-            "1001",
-            "1001",
+            "2001",
             "2001",
             "1002",
-            "5101"
-        ],
-        "drawIds": [],
-        "discardIds": [
-            "1001",
-            "1001",
             "5402",
-            "2001",
+            "1001"
+        ],
+        "drawIds": [
+            "1001",
+            "1001",
+            "5101",
+            "1001",
             "2001"
         ],
+        "discardIds": [],
         "exhaustIds": [],
         "specialIds": [],
         "cells": [],
@@ -520,8 +520,8 @@
                 false
             ]
         },
-        "roundCount": 2,
-        "hp": 50,
+        "roundCount": 3,
+        "hp": 40,
         "armor": 0,
         "energy": 3,
         "actionPoint": 5,
@@ -585,7 +585,7 @@
                 "position": {
                     "x": -4.5,
                     "y": 0.8200002908706665,
-                    "z": -3.75
+                    "z": -5.25
                 },
                 "rotation": {
                     "x": 0.0,
@@ -596,10 +596,10 @@
                 "activeSelf": true,
                 "maxHp": 10,
                 "currentHp": 10,
-                "currentArmor": 0,
+                "currentArmor": 5,
                 "mobility": 4,
                 "attackBuff": 0,
-                "combatCycleIndex": 1
+                "combatCycleIndex": 0
             },
             {
                 "monsterId": "",
@@ -724,14 +724,14 @@
                 "faction": 2,
                 "position": {
                     "x": -3.0,
-                    "y": 0.820000171661377,
-                    "z": -5.25
+                    "y": 0.8200002908706665,
+                    "z": -6.749999046325684
                 },
                 "rotation": {
                     "x": 0.0,
-                    "y": 1.0,
+                    "y": -0.7071068286895752,
                     "z": 0.0,
-                    "w": -4.371138828673793e-8
+                    "w": 0.7071068286895752
                 },
                 "activeSelf": true,
                 "maxHp": 10,

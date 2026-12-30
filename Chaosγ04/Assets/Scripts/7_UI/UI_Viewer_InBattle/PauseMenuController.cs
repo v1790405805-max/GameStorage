@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI; // 引入 UI 命名空间以操作 Button
-using UnityEngine.SceneManagement;
 using DG.Tweening;
 
 #if ENABLE_INPUT_SYSTEM
@@ -148,7 +147,7 @@ public class PauseMenuController : MonoBehaviour
 
     public void OnAbandonButtonPressed()
     {
-        if (!isPaused || !SaveManager.Abandon()) return;
+        if (!isPaused || !LoadingManager.CanLoad(mainMenuSceneName) || !SaveManager.Abandon()) return;
         Time.timeScale = 1f;
         CombatStatsManager.Instance.hasSavedGame = false;
         if (RunDataManager.Instance != null)
@@ -156,7 +155,7 @@ public class PauseMenuController : MonoBehaviour
             RunDataManager.Instance.ResetRunData();
         }
 
-        SceneManager.LoadScene(mainMenuSceneName);
+        LoadingManager.Load(mainMenuSceneName);
     }
 
     /// <summary>

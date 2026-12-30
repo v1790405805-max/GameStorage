@@ -48,7 +48,7 @@ public class GameSettingsManager : MonoBehaviour
 
     // Keep the closing click from leaking into gameplay later in the same frame.
     static int lastClose = -1;
-    public static bool InputBlocked => SettingsUIManager.IsOpen || EquipManager.IsOpen || EndTurnConfirmUI.IsOpen || lastClose == Time.frameCount;
+    public static bool InputBlocked => LoadingManager.IsLoading || SettingsUIManager.IsOpen || EquipManager.IsOpen || EndTurnConfirmUI.IsOpen || lastClose == Time.frameCount;
     public static void ConsumeClose() => lastClose = Time.frameCount;
 
     void Awake()

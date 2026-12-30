@@ -332,7 +332,7 @@ public class CardManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 将指定卡牌从当前抽牌堆或弃牌堆移动到抽牌堆顶部。
+    /// 预设发牌跨越牌堆周期时，先整堆回收弃牌，再安排指定牌序。
     /// 不会克隆卡牌，也不会移除未指定的卡牌，因此完整牌组构成保持不变。
     /// </summary>
     public int PrepareScheduledDraw(IReadOnlyList<CardData> requestedCards)
@@ -342,7 +342,12 @@ public class CardManager : MonoBehaviour
             return 0;
         }
 
-        List<CardData> scheduledCards = new List<CardData>(requestedCards.Count);
+        int validCount = 0;
+        foreach (var card in requestedCards)
+            if (card != null && card.type != CardType.Special) validCount++;
+
+        bool recycled = drawPile.Count < validCount && RecycleDiscardPile();
+        List<CardData> scheduledCards = new List<CardData>(validCount);
         foreach (CardData requestedCard in requestedCards)
         {
             if (requestedCard == null || requestedCard.type == CardType.Special)
@@ -362,7 +367,7 @@ public class CardManager : MonoBehaviour
                 "将使用牌堆中的其他可用卡牌补足本次抽牌数量。");
         }
 
-        if (scheduledCards.Count > 0)
+        if (scheduledCards.Count > 0 || recycled)
         {
             drawPile.InsertRange(0, scheduledCards);
             NotifyUIUpdate();
@@ -371,21 +376,22 @@ public class CardManager : MonoBehaviour
         return scheduledCards.Count;
     }
 
+    private bool RecycleDiscardPile()
+    {
+        if (discardPile.Count == 0) return false;
+
+        // 只洗回收的牌，保留原抽牌堆中剩余牌的先后顺序。
+        Shuffle(discardPile);
+        drawPile.AddRange(discardPile);
+        discardPile.Clear();
+        return true;
+    }
+
     public bool TryTakeNextDrawCard(out CardData drawnCard)
     {
         drawnCard = null;
 
-        if (drawPile.Count == 0)
-        {
-            if (discardPile.Count == 0)
-            {
-                return false;
-            }
-
-            drawPile.AddRange(discardPile);
-            discardPile.Clear();
-            Shuffle(drawPile);
-        }
+        if (drawPile.Count == 0 && !RecycleDiscardPile()) return false;
 
         drawnCard = drawPile[0];
         drawPile.RemoveAt(0);

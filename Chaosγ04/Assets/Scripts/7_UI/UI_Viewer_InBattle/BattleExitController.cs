@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 战斗场景退出控制器，负责提供“保存并退出”的对外接口[cite: 8]
@@ -28,7 +27,7 @@ public class BattleExitController : MonoBehaviour
         else
         {
             Debug.LogWarning("未找到 CombatStatsManager 单例！只能执行硬退。");
-            SceneManager.LoadScene(mainMenuSceneName);
+            LoadingManager.Load(mainMenuSceneName);
         }
     }
 }
