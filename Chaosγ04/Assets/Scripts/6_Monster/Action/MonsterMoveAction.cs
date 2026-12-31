@@ -413,6 +413,7 @@ public class MonsterMoveAction : MonsterActionBase
         MonsterIsMoving = true;
         SetMoveAnimationState(true);
         CellManager reachedCell = path[0];
+        bool patrolling = Context != null && Context.IsPatrolling && !hasForcedDestination;
 
         for (int i = 1; i < path.Count; i++)
         {
@@ -444,6 +445,8 @@ public class MonsterMoveAction : MonsterActionBase
 
             transform.position = targetPos;
             reachedCell = targetCell;
+            if (patrolling && Context.WarnAction != null && Context.WarnAction.HasDetectedHostile)
+                break;
         }
 
         SetMoveAnimationState(false);

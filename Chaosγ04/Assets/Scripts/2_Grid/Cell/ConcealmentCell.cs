@@ -54,6 +54,18 @@ public class ConcealmentCell : MonoBehaviour
             return true;
         }
 
+        return SharesCover(monsterCell, null);
+    }
+
+    // 地格进入事件可能早于本组件的 Trigger 回调，直接检查进入的地格。
+    internal static bool CanMonsterSeePlayerAt(CellManager monsterCell, CellManager entered)
+    {
+        var cover = entered.GetComponent<ConcealmentCell>();
+        return !cover || !cover.isActiveAndEnabled || SharesCover(monsterCell, cover);
+    }
+
+    private static bool SharesCover(CellManager monsterCell, ConcealmentCell target)
+    {
         ConcealmentCell monsterConceal = monsterCell.GetComponent<ConcealmentCell>();
         if (monsterConceal == null || !monsterConceal.enabled)
         {
@@ -76,7 +88,7 @@ public class ConcealmentCell : MonoBehaviour
         while (queue.Count > 0)
         {
             ConcealmentCell current = queue.Dequeue();
-            if (current.IsPlayerInside)
+            if (target != null ? current == target : current.IsPlayerInside)
             {
                 return true; // 与玩家同片 → 获得全片视野
             }

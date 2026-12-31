@@ -348,6 +348,13 @@ public class GridHoverController : MonoBehaviour
         if (cell == null) return;
         if (cell.SuppressesHoverHighlight || hoverLockedCells.Contains(cell)) return;
 
+        if (MonsterWarnAction.IsMarked(cell))
+        {
+            cell.SetCellColor(new Color(0f, 0f, 0f, 0.08f), isRuntime: true);
+            cell.SetLineColor(gridManager.lineNormalColor);
+            return;
+        }
+
         cell.SetCellColor(
             visualManager.cellSelectedColor,
             isRuntime: true,
@@ -355,6 +362,16 @@ public class GridHoverController : MonoBehaviour
         cell.SetLineColor(
             visualManager.lineSelectedColor,
             ignoreAccessState: true);
+    }
+
+    internal void RefreshDefaultHover()
+    {
+        if (gridManager == null || visualManager == null || currentHoverGrid.x < 0)
+            return;
+        if (hasContext && (interactionMode == GridHoverInteractionMode.CardTargeting ||
+            activeRangeSet.Contains(CurrentHoverCell) || validTargetSet.Contains(CurrentHoverCell)))
+            return;
+        HighlightCellDefault(currentHoverGrid);
     }
 
     private void RestoreCellDefault(Vector2Int grid)
@@ -420,13 +437,7 @@ public class GridHoverController : MonoBehaviour
         else
         {
             // 范围外格：使用默认悬停色
-            cell.SetCellColor(
-                visualManager.cellSelectedColor,
-                isRuntime: true,
-                ignoreAccessState: true);
-            cell.SetLineColor(
-                visualManager.lineSelectedColor,
-                ignoreAccessState: true);
+            HighlightCellDefault(grid);
         }
     }
 

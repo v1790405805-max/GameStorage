@@ -10,6 +10,7 @@ public class MonsterStateSnapshot
     public string monsterId;
     public string key, summonedBy;
     public int lastSummonRound, actionOrder;
+    public bool warningAlerted;
     public bool baselineApplied;
     public List<MonsterHateSystem.SavedScore> hate = new();
     public MonsterIdentityManager.MonsterFaction faction;
@@ -36,6 +37,7 @@ public class MonsterStateSnapshot
 
         snapshot.monsterId = monster.monsterId;
         snapshot.key = monster.SaveKey;
+        snapshot.warningAlerted = monster.GetComponent<MonsterWarnAction>()?.HasDetectedHostile ?? false;
         snapshot.actionOrder = TurnManager.Instance.ActionOrder(monster);
         snapshot.summonedBy = monster.SummonedBy;
         snapshot.lastSummonRound = monster.GetComponentInChildren<SummonDogAction>(true)?.LastRound ?? int.MinValue;
@@ -96,6 +98,7 @@ public class MonsterStateSnapshot
         combatCycle?.RestoreIndex(combatCycleIndex);
 
         monster.gameObject.SetActive(activeSelf);
+        monster.GetComponent<MonsterWarnAction>()?.RestoreWarning(warningAlerted);
         var hateSystem = monster.GetComponent<MonsterHateSystem>();
         if (!hateSystem && (baselineApplied || hate.Count > 0))
             hateSystem = MonsterHateSystem.EnsureOn(monster);

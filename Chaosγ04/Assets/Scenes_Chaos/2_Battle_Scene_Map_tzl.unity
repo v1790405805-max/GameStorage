@@ -10089,6 +10089,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 4
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1001 &95516750
@@ -50184,6 +50185,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 3
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &557349914
@@ -58244,6 +58246,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 4
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &645558704
@@ -108346,6 +108349,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 4
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!114 &1241432935
@@ -139759,6 +139763,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 5
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1 &1627768805
@@ -149989,6 +149994,7 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 4
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1 &1747522357

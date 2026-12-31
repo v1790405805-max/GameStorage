@@ -11760,7 +11760,7 @@ Transform:
   m_GameObject: {fileID: 94621230}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 4.488, y: 3.16, z: -0.65}
+  m_LocalPosition: {x: 7.47, y: 3.16, z: -0.65}
   m_LocalScale: {x: 1.5, y: 1.5, z: 1.5}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -11835,6 +11835,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -11939,7 +11941,10 @@ MonoBehaviour:
   gridManager: {fileID: 1996419300}
   warningEnabled: 1
   rangeType: 2
-  rangeDistance: 4
+  rangeDistance: 2
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1001 &95516750
@@ -44261,6 +44266,8 @@ MonoBehaviour:
   rangeType: 0
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -44386,6 +44393,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -48474,6 +48483,8 @@ MonoBehaviour:
   rangeType: 2
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -72504,6 +72515,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 1
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -72686,6 +72699,9 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 3
+  warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1001 &559776687
@@ -82523,6 +82539,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -82645,6 +82663,9 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 4
+  warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &646886264
@@ -125292,6 +125313,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -131115,6 +131138,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -136562,6 +136587,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -139459,6 +139486,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -155862,6 +155891,7 @@ GameObject:
   - component: {fileID: 1241432925}
   - component: {fileID: 1241432924}
   - component: {fileID: 1241432934}
+  - component: {fileID: 1241432937}
   m_Layer: 0
   m_Name: RobotEilte_1
   m_TagString: Untagged
@@ -155878,7 +155908,7 @@ Transform:
   m_GameObject: {fileID: 1241432922}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: -3.012, y: 3.16, z: 5.25}
+  m_LocalPosition: {x: 4.54, y: 3.16, z: 2.36}
   m_LocalScale: {x: 1.5, y: 1.5, z: 1.5}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -155953,6 +155983,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -156056,12 +156088,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAttackAction
   postActionDelay: 0.5
   actionID: "\u6A2A\u626B"
-  actionType: 0
+  actionType: 1
   effectValue: 5
   attackDamage: 12
   rangeType: 3
   combatRange: 2
   targetSelectMode: 3
+  aimMode: 0
+  allowAOECounter: 1
   blocksMovementBeforeExecution: 1
   executeWithoutValidTarget: 1
   gridManager: {fileID: 1996419300}
@@ -156090,7 +156124,10 @@ MonoBehaviour:
   gridManager: {fileID: 1996419300}
   warningEnabled: 1
   rangeType: 2
-  rangeDistance: 4
+  rangeDistance: 2
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!114 &1241432935
@@ -156132,6 +156169,19 @@ MonoBehaviour:
     - {fileID: 1241432933}
   loop: 1
   advancePolicy: 1
+--- !u!114 &1241432937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1241432922}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c1bf9ac599d46e2bc4c78055fbfbd4b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAOEAttackRangeVisualizer
+  previewRestoreDelay: 0.2
 --- !u!21 &1242048223
 Material:
   serializedVersion: 8
@@ -173218,6 +173268,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1380407428}
+  - component: {fileID: 1380407429}
   m_Layer: 0
   m_Name: Monster_SciFi
   m_TagString: Untagged
@@ -173246,6 +173297,68 @@ Transform:
   - {fileID: 1241432923}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1380407429
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1380407427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64287fa9a5d446a880ae3bd63f7cba2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterWarnGroup
+  members:
+  - {fileID: 1745317296}
+  - {fileID: 94621241}
+  - {fileID: 1241432934}
+  fullOpacityBand: 1
+  fadeDepth: 8
+  fadeCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.33000693
+      value: 0.49999392
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.6666667
+      value: 0.25
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  alertFadeDelay: 1
+  alertFadeDuration: 0.2
 --- !u!1 &1382107303
 GameObject:
   m_ObjectHideFlags: 0
@@ -200323,6 +200436,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -200445,6 +200560,9 @@ MonoBehaviour:
   warningEnabled: 1
   rangeType: 2
   rangeDistance: 5
+  warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1 &1628216416
@@ -214527,6 +214645,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -214631,7 +214751,10 @@ MonoBehaviour:
   gridManager: {fileID: 1996419300}
   warningEnabled: 1
   rangeType: 2
-  rangeDistance: 4
+  rangeDistance: 2
+  warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
+  alertFadeDelay: 1
+  alertFadeDuration: 0.35
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &1745339979
@@ -241112,6 +241235,8 @@ MonoBehaviour:
   rangeType: 1
   combatRange: 1
   targetSelectMode: 0
+  aimMode: 0
+  allowAOECounter: 0
   blocksMovementBeforeExecution: 0
   executeWithoutValidTarget: 0
   gridManager: {fileID: 1996419300}
@@ -282099,7 +282224,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 5.142788e-39, y: 0, z: 0, w: 0}
+  m_BoundingSphereOverride: {x: 4.5907e-41, y: 0, z: 0, w: -230739.88}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0

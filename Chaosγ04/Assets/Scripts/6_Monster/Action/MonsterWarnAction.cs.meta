@@ -3,7 +3,8 @@ guid: 6d88f73967354a67acb7a55c5f12696e
 MonoImporter:
   externalObjects: {}
   serializedVersion: 2
-  defaultReferences: []
+  defaultReferences:
+  - warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   executionOrder: 0
   icon: {instanceID: 0}
   userData:

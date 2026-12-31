@@ -26,16 +26,36 @@ public sealed class MonsterWarnAction : MonsterActionBase
     [Header("警戒范围")]
     [SerializeField] private MonsterWarnRangeType rangeType =
         MonsterWarnRangeType.Diamond;
+    [Tooltip("0 无警戒格。正半径包含中心格，只覆盖形状内相连的地面，不限制移动步数。")]
     [SerializeField, Min(0)] private int rangeDistance = 4;
+    [Tooltip("在 WarningIcon 预制体中分别设置底色、括号和感叹号的颜色。")]
+    [SerializeField] private GameObject warningIconPrefab;
+
+    [Header("独立警戒淡出")]
+    [Tooltip("独立怪物被惊动后，警戒标记保持当前亮度的秒数。组内成员使用群组的等待时间。")]
+    [SerializeField, Min(0f)] private float alertFadeDelay = MonsterWarnGroup.DefaultFadeDelay;
+    [Tooltip("等待结束后，独立怪物的警戒标记淡出所需的秒数。设为 0 时在等待结束后直接消失。")]
+    [SerializeField, Min(0f)] private float alertFadeDuration = MonsterWarnGroup.DefaultFadeOut;
 
     [Header("巡逻点")]
     [SerializeField] private CellManager patrolPointA;
     [SerializeField] private CellManager patrolPointB;
 
     private MonsterIdentityManager selfIdentity;
+    private MonsterStats stats;
     private MonsterHateSystem hateSystem;
     private CellManager activePatrolDestination;
     private bool hasDetectedHostile;
+    internal MonsterWarnGroup Group { get; set; }
+    internal GridManager Grid => gridManager;
+    internal GameObject Icon => warningIconPrefab;
+    private WarningArea solo;
+    private WarningArea Area => Group ? Group.Area : solo ??= new WarningArea();
+    private static readonly AnimationCurve soloFade = MonsterWarnGroup.DefaultFade();
+    private HashSet<CellManager> displayedCells = new HashSet<CellManager>();
+    private CellManager displayedOrigin;
+    private MonsterWarnRangeType displayedType;
+    private int displayedDistance;
 
     public bool IsWarningEnabled => warningEnabled;
     public bool HasDetectedHostile => hasDetectedHostile;
@@ -46,6 +66,113 @@ public sealed class MonsterWarnAction : MonsterActionBase
         MonsterActionCategory.Planning;
 
     public override float PostActionDelay => 0f;
+
+    internal static bool IsMarked(CellManager cell) => WarningArea.IsMarked(cell);
+
+    private void OnEnable()
+    {
+        selfIdentity = GetComponent<MonsterIdentityManager>();
+        stats = GetComponent<MonsterStats>();
+        if (gridManager == null)
+            gridManager = FindFirstObjectByType<GridManager>();
+        CellManager.PlayerEntered += PlayerEntered;
+        CellManager.MonsterEntered += MonsterEntered;
+    }
+
+    private void OnDisable()
+    {
+        CellManager.PlayerEntered -= PlayerEntered;
+        CellManager.MonsterEntered -= MonsterEntered;
+        ClearWarningRange();
+        solo?.Clear();
+    }
+
+    private void ClearWarningRange()
+    {
+        if (displayedOrigin != null || displayedCells.Count > 0)
+            Area.Remove(this);
+        displayedCells.Clear();
+        displayedOrigin = null;
+    }
+
+    internal void SetAlerted(bool value)
+    {
+        hasDetectedHostile = value;
+        activePatrolDestination = null;
+        ClearWarningRange();
+        if (Context != null)
+        {
+            Context.IsPatrolling = false;
+            Context.PatrolDestination = null;
+        }
+    }
+
+    internal void RestoreWarning(bool alerted)
+    {
+        if (Group) Group.SetAlerted(alerted);
+        else
+        {
+            solo?.Clear();
+            SetAlerted(alerted);
+        }
+    }
+
+    private void Alert()
+    {
+        if (Group) Group.SetAlerted(true, animate: true);
+        else
+        {
+            solo?.BeginFadeOut(alertFadeDelay, alertFadeDuration);
+            SetAlerted(true);
+        }
+    }
+
+    private bool CanWatch => IsRestricting && selfIdentity && gridManager &&
+        (stats == null || !stats.IsDead);
+
+    private void PlayerEntered(CellManager cell)
+    {
+        if (CanWatch) Area.SetPlayerCell(cell);
+        if (CanWatch && selfIdentity.IsHostileToPlayer() && displayedCells.Contains(cell) &&
+            ConcealmentCell.CanMonsterSeePlayerAt(displayedOrigin, cell))
+            Alert();
+    }
+
+    private void MonsterEntered(CellManager cell, MonsterIdentityManager monster)
+    {
+        if (!CanWatch || !monster) return;
+        if (monster == selfIdentity) RefreshRange(cell);
+        else if (selfIdentity.IsHostileTo(monster) && displayedCells.Contains(cell)) Alert();
+    }
+
+    private void LateUpdate()
+    {
+        if (CanWatch) RefreshRange(gridManager.GetClosestCellAt(selfIdentity.transform.position));
+        else if (displayedOrigin != null) ClearWarningRange();
+        solo?.Refresh(MonsterWarnGroup.DefaultFadeDistance, soloFade);
+    }
+
+    private void RefreshRange(CellManager origin)
+    {
+        if (origin == null || !origin.isActiveAndEnabled)
+        {
+            ClearWarningRange();
+            return;
+        }
+        if (origin == displayedOrigin && displayedType == rangeType &&
+            displayedDistance == rangeDistance) return;
+
+        displayedOrigin = origin;
+        displayedType = rangeType;
+        displayedDistance = rangeDistance;
+
+        displayedCells = GetWarningCells(origin);
+        Area.Set(this, displayedCells);
+        if (displayedCells.Count == 0) return;
+        ResolveReferences(Context);
+        if (hateSystem != null && HasHostileTargetInWarningRange(origin, displayedCells))
+            Alert();
+    }
 
     public override bool CanExecute(MonsterActionContext context)
     {
@@ -94,9 +221,9 @@ public sealed class MonsterWarnAction : MonsterActionBase
             return;
         }
 
-        if (HasHostileTargetInWarningRange(monsterCell))
+        if (HasHostileTargetInWarningRange(monsterCell, GetWarningCells(monsterCell)))
         {
-            hasDetectedHostile = true;
+            Alert();
             CompleteAction();
             return;
         }
@@ -107,7 +234,7 @@ public sealed class MonsterWarnAction : MonsterActionBase
         CompleteAction();
     }
 
-    private bool HasHostileTargetInWarningRange(CellManager monsterCell)
+    private bool HasHostileTargetInWarningRange(CellManager monsterCell, HashSet<CellManager> cells)
     {
         List<MonsterTarget> targets =
             hateSystem.GetHostileTargets(gridManager);
@@ -129,7 +256,7 @@ public sealed class MonsterWarnAction : MonsterActionBase
                 continue;
             }
 
-            if (IsCellWithinWarningRange(monsterCell, target.Cell))
+            if (cells.Contains(target.Cell))
             {
                 return true;
             }
@@ -138,57 +265,46 @@ public sealed class MonsterWarnAction : MonsterActionBase
         return false;
     }
 
-    private bool IsCellWithinWarningRange(
-        CellManager originCell,
-        CellManager targetCell)
+
+
+    // 只检查形状内地面的连续性，不累计路径步数，也不考虑单位阻挡和移动力。
+    private HashSet<CellManager> GetWarningCells(CellManager origin)
     {
-        if (originCell == null || targetCell == null)
+        var cells = new HashSet<CellManager>();
+        if (rangeDistance <= 0 || origin == null) return cells;
+
+        var (cx, cz) = gridManager.GetCellGridPosition(origin);
+        var queue = new Queue<CellManager>();
+        cells.Add(origin);
+        queue.Enqueue(origin);
+        while (queue.Count > 0)
         {
-            return false;
+            CellManager current = queue.Dequeue();
+            foreach (var next in WarningArea.Neighbors(gridManager, current))
+            {
+                var (nx, nz) = gridManager.GetCellGridPosition(next);
+                if (IsInWarningShape(nx - cx, nz - cz) && cells.Add(next))
+                    queue.Enqueue(next);
+            }
         }
+        return cells;
+    }
 
-        if (originCell == targetCell)
-        {
-            return true;
-        }
+    private bool IsInWarningShape(int deltaX, int deltaZ)
+    {
+        deltaX = Mathf.Abs(deltaX);
+        deltaZ = Mathf.Abs(deltaZ);
 
-        var (originX, originZ) =
-            gridManager.GetCellGridPosition(originCell);
-        var (targetX, targetZ) =
-            gridManager.GetCellGridPosition(targetCell);
-        int deltaX = Mathf.Abs(targetX - originX);
-        int deltaZ = Mathf.Abs(targetZ - originZ);
-
-        bool isInsideShape;
         switch (rangeType)
         {
             case MonsterWarnRangeType.Straight:
-                isInsideShape =
-                    (deltaX == 0 || deltaZ == 0) &&
-                    deltaX + deltaZ <= rangeDistance;
-                break;
+                return (deltaX == 0 || deltaZ == 0) &&
+                       deltaX + deltaZ <= rangeDistance;
             case MonsterWarnRangeType.Square:
-                isInsideShape =
-                    Mathf.Max(deltaX, deltaZ) <= rangeDistance;
-                break;
+                return Mathf.Max(deltaX, deltaZ) <= rangeDistance;
             default:
-                isInsideShape = deltaX + deltaZ <= rangeDistance;
-                break;
+                return deltaX + deltaZ <= rangeDistance;
         }
-
-        if (!isInsideShape)
-        {
-            return false;
-        }
-
-        int pathDistance = MonsterGridNavigation.GetPathDistance(
-            gridManager,
-            selfIdentity,
-            originCell,
-            targetCell,
-            ignoreUnitBlockers: true);
-        return pathDistance != int.MaxValue &&
-               pathDistance <= rangeDistance;
     }
 
     private CellManager SelectNextPatrolDestination(

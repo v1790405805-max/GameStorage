@@ -26,6 +26,7 @@ public class PlayerMovementPreviewer : MonoBehaviour
     private Vector2Int orientationOverride;
 
     public bool IsVisible => previewInstance != null && previewInstance.activeSelf;
+    public CellManager PreviewCell => IsVisible ? previewCell : null;
 
     public void Initialize(GameObject prefab)
     {
