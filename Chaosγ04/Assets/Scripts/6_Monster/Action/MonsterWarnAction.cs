@@ -32,10 +32,10 @@ public sealed class MonsterWarnAction : MonsterActionBase
     [SerializeField] private GameObject warningIconPrefab;
 
     [Header("独立警戒淡出")]
-    [Tooltip("独立怪物被惊动后，警戒标记保持当前亮度的秒数。组内成员使用群组的等待时间。")]
+    [Tooltip("未播放特写时，独立怪物被惊动后保持标记的秒数。特写期间一直保留至玩家落脚。")]
     [SerializeField, Min(0f)] private float alertFadeDelay = MonsterWarnGroup.DefaultFadeDelay;
     [Tooltip("等待结束后，独立怪物的警戒标记淡出所需的秒数。设为 0 时在等待结束后直接消失。")]
-    [SerializeField, Min(0f)] private float alertFadeDuration = MonsterWarnGroup.DefaultFadeOut;
+    [SerializeField, Min(0f)] private float alertFadeDuration = .70f;
 
     [Header("巡逻点")]
     [SerializeField] private CellManager patrolPointA;
@@ -50,7 +50,10 @@ public sealed class MonsterWarnAction : MonsterActionBase
     internal GridManager Grid => gridManager;
     internal GameObject Icon => warningIconPrefab;
     private WarningArea solo;
-    private WarningArea Area => Group ? Group.Area : solo ??= new WarningArea();
+    internal WarningArea Area => Group ? Group.Area : solo ??= new WarningArea();
+    internal float FadeDuration => Group ? Group.FadeDuration : alertFadeDuration;
+    internal bool IsAlive => isActiveAndEnabled && (stats == null || !stats.IsDead);
+    internal static event System.Action<MonsterWarnAction, CellManager> PlayerDiscovered;
     private static readonly AnimationCurve soloFade = MonsterWarnGroup.DefaultFade();
     private HashSet<CellManager> displayedCells = new HashSet<CellManager>();
     private CellManager displayedOrigin;
@@ -130,12 +133,17 @@ public sealed class MonsterWarnAction : MonsterActionBase
     private bool CanWatch => IsRestricting && selfIdentity && gridManager &&
         (stats == null || !stats.IsDead);
 
+    internal bool DetectsPlayer(CellManager cell) =>
+        CanWatch && selfIdentity.IsHostileToPlayer() && displayedCells.Contains(cell) &&
+        ConcealmentCell.CanMonsterSeePlayerAt(displayedOrigin, cell);
+
     private void PlayerEntered(CellManager cell)
     {
         if (CanWatch) Area.SetPlayerCell(cell);
-        if (CanWatch && selfIdentity.IsHostileToPlayer() && displayedCells.Contains(cell) &&
-            ConcealmentCell.CanMonsterSeePlayerAt(displayedOrigin, cell))
-            Alert();
+        if (!DetectsPlayer(cell)) return;
+        // 此时各成员还保留个人警戒格，演出可据此确定最先发现玩家的成员。
+        try { PlayerDiscovered?.Invoke(this, cell); }
+        finally { Alert(); }
     }
 
     private void MonsterEntered(CellManager cell, MonsterIdentityManager monster)

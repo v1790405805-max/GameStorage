@@ -21,6 +21,15 @@ public class PauseMenuController : MonoBehaviour
 
     private CanvasGroup canvasGroup;
     private bool isPaused = false;
+    private BattleTimeController pauseClock;
+    private float previousScale;
+
+    private void ReleasePause()
+    {
+        if (ReferenceEquals(pauseClock, null)) Time.timeScale = previousScale;
+        else if (pauseClock) pauseClock.Release(this);
+        pauseClock = null;
+    }
 
     private void Awake()
     {
@@ -99,7 +108,10 @@ public class PauseMenuController : MonoBehaviour
         if (isPaused)
         {
             pausePanel.SetActive(true);
-            Time.timeScale = 0f;
+            previousScale = Time.timeScale;
+            pauseClock = BattleTimeController.Instance;
+            if (pauseClock) pauseClock.Request(this, 0f, 100);
+            else Time.timeScale = 0f;
 
             // 【关键锁】在打开弹窗时，如果角色正在移动，置灰“保存并退出”按钮
             if (saveAndExitButton != null)
@@ -123,7 +135,7 @@ public class PauseMenuController : MonoBehaviour
         }
         else
         {
-            Time.timeScale = 1f;
+            ReleasePause();
 
             canvasGroup.interactable = false;
             canvasGroup.blocksRaycasts = false;
@@ -148,7 +160,7 @@ public class PauseMenuController : MonoBehaviour
     public void OnAbandonButtonPressed()
     {
         if (!isPaused || !LoadingManager.CanLoad(mainMenuSceneName) || !SaveManager.Abandon()) return;
-        Time.timeScale = 1f;
+        if (!pauseClock) Time.timeScale = 1f;
         CombatStatsManager.Instance.hasSavedGame = false;
         if (RunDataManager.Instance != null)
         {
@@ -173,8 +185,11 @@ public class PauseMenuController : MonoBehaviour
         SaveManager.SaveAndExit(mainMenuSceneName);
     }
 
-    private void OnDestroy()
+    private void OnDisable()
     {
-        Time.timeScale = 1f;
+        if (!isPaused) return;
+        ReleasePause();
+        isPaused = false;
+        if (pausePanel) pausePanel.SetActive(false);
     }
 }

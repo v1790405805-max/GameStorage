@@ -11944,7 +11944,7 @@ MonoBehaviour:
   rangeDistance: 2
   warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1001 &95516750
@@ -72701,7 +72701,7 @@ MonoBehaviour:
   rangeDistance: 3
   warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1001 &559776687
@@ -82665,7 +82665,7 @@ MonoBehaviour:
   rangeDistance: 4
   warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &646886264
@@ -156127,7 +156127,7 @@ MonoBehaviour:
   rangeDistance: 2
   warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!114 &1241432935
@@ -173269,6 +173269,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1380407428}
   - component: {fileID: 1380407429}
+  - component: {fileID: 1380407430}
   m_Layer: 0
   m_Name: Monster_SciFi
   m_TagString: Untagged
@@ -173358,7 +173359,34 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   alertFadeDelay: 1
-  alertFadeDuration: 0.2
+  alertFadeDuration: 0.4
+--- !u!114 &1380407430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1380407427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cd90b5f38454ce08bff98cf054c6c12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterWarnDirector
+  enableWarningCinematic: 1
+  battleCamera: {fileID: 6013096023347712205}
+  player: {fileID: 1860863964}
+  indicatorPrefab: {fileID: 8277262295439554304, guid: c51011a9ddd06d54b842d3d35404d6f5, type: 3}
+  slowMotionScale: 0.02
+  slowMotionHoldDuration: 0.36
+  speedRecoveryDuration: 0.52
+  focusZoomMultiplier: 1.62
+  firstFocusDuration: 0.4
+  nextFocusDuration: 0.3
+  monsterHoldDuration: 0.44
+  returnDuration: 0.8
+  iconAppearDuration: 0.3
+  iconPopScale: 1.16
+  iconSlideDistance: 12
 --- !u!1 &1382107303
 GameObject:
   m_ObjectHideFlags: 0
@@ -200562,7 +200590,7 @@ MonoBehaviour:
   rangeDistance: 5
   warningIconPrefab: {fileID: 9013039502737669178, guid: fd88e0769e9b4543b342d4306ed32485, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!1 &1628216416
@@ -214754,7 +214782,7 @@ MonoBehaviour:
   rangeDistance: 2
   warningIconPrefab: {fileID: 9013039502737669178, guid: 4ab7bd720dd102a4eb9d3a9bf1edbb0a, type: 3}
   alertFadeDelay: 1
-  alertFadeDuration: 0.35
+  alertFadeDuration: 0.7
   patrolPointA: {fileID: 0}
   patrolPointB: {fileID: 0}
 --- !u!21 &1745339979
@@ -238837,6 +238865,51 @@ LineRenderer:
   m_UseWorldSpace: 0
   m_Loop: 0
   m_ApplyActiveColorSpace: 1
+--- !u!1 &1927554100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1927554101}
+  - component: {fileID: 1927554102}
+  m_Layer: 0
+  m_Name: BattleTimeController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1927554101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1927554100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1927554102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1927554100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 488be7835042418284eeead5d0ddfd8f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BattleTimeController
+  defaultTimeScale: 1
 --- !u!1 &1928201212
 GameObject:
   m_ObjectHideFlags: 0
@@ -282224,7 +282297,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 4.5907e-41, y: 0, z: 0, w: -230739.88}
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 4.9169954e-29}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -286796,6 +286869,7 @@ SceneRoots:
   - {fileID: 1996419297}
   - {fileID: 4698892105571456324}
   - {fileID: 1569729689}
+  - {fileID: 1927554101}
   - {fileID: 2139297592}
   - {fileID: 770037557519951286}
   - {fileID: 5430081002261899778}

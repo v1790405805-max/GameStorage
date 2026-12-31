@@ -79,6 +79,10 @@ public class BattleCameraController : MonoBehaviour
     private Transform moveFollowTarget;
     private Vector3 lastMoveFollowTargetPosition;
     private Coroutine delayedFocusRoutine;
+    private Camera cinematicCamera;
+    private Vector3 savedPosition, shotPosition;
+    private float savedSize, shotSize;
+    public bool IsCinematic => cinematicCamera && cinematicCamera.isActiveAndEnabled && cinematicCamera == mainCamera;
 
     // 边界中心缓存（boundsCenter 为空时使用）
     private Vector3 boundsOriginWorld;
@@ -153,7 +157,7 @@ public class BattleCameraController : MonoBehaviour
 
     void Update()
     {
-        if (KeyBindingManager.Blocked || IsCounterCameraLocked())
+        if (IsCinematic || KeyBindingManager.Blocked || IsCounterCameraLocked())
         {
             hasDragOrigin = false;
             return;
@@ -241,7 +245,7 @@ public class BattleCameraController : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (IsCounterCameraLocked())
+        if (IsCinematic || IsCounterCameraLocked())
         {
             return;
         }
@@ -384,6 +388,7 @@ public class BattleCameraController : MonoBehaviour
     /// </summary>
     public void FocusOnPlayerCell(float duration = 0.4f)
     {
+        if (IsCinematic) return;
         if (mainCamera == null || playerMoveController == null)
         {
             return;
@@ -410,6 +415,7 @@ public class BattleCameraController : MonoBehaviour
     /// </summary>
     public void FocusOnPlayerCellDelayed(float duration = 0.4f, int waitFrames = 1)
     {
+        if (IsCinematic) return;
         if (delayedFocusRoutine != null) StopCoroutine(delayedFocusRoutine);
         delayedFocusRoutine = StartCoroutine(FocusOnPlayerCellRoutine(duration, waitFrames));
     }
@@ -464,6 +470,52 @@ public class BattleCameraController : MonoBehaviour
         return gridManager.GetCellManagerAt(playerGrid.x, playerGrid.y, playerLayer)
             ?? gridManager.GetCellManagerAt(playerGrid.x, playerGrid.y);
     }
+
+    /// <summary>临时接管正交镜头，暂停输入和自动跟随，不改变原视角模式。</summary>
+    public bool BeginCinematicControl()
+    {
+        if (!isActiveAndEnabled || IsCinematic || IsCounterCameraLocked() ||
+            !mainCamera || !mainCamera.orthographic) return false;
+        if (delayedFocusRoutine != null) StopCoroutine(delayedFocusRoutine);
+        delayedFocusRoutine = null;
+        hasDragOrigin = false;
+        cinematicCamera = mainCamera;
+        cinematicCamera.DOKill();
+        cinematicCamera.transform.DOKill();
+        savedPosition = cinematicCamera.transform.position;
+        savedSize = cinematicCamera.orthographicSize;
+        BeginShot();
+        return true;
+    }
+
+    public void BeginShot()
+    {
+        if (!cinematicCamera) return;
+        shotPosition = cinematicCamera.transform.position;
+        shotSize = cinematicCamera.orthographicSize;
+    }
+
+    /// <summary>以当前分镜起点插值，允许目标逐帧移动。倍率 1 恢复接管前的缩放。</summary>
+    public void FrameShot(Vector3 focus, float zoom, float progress)
+    {
+        if (!cinematicCamera) return;
+        var target = GetClampedCameraWorldPosition(shotPosition + GetCameraPlaneDelta(focus - shotPosition));
+        float size = Mathf.Clamp(savedSize / Mathf.Max(.01f, zoom), minOrthoSize, maxOrthoSize);
+        cinematicCamera.transform.position = Vector3.Lerp(shotPosition, target, progress);
+        cinematicCamera.orthographicSize = Mathf.Lerp(shotSize, size, progress);
+    }
+
+    public void EndCinematicControl(bool cancelled)
+    {
+        if (!cinematicCamera) return;
+        if (cancelled) cinematicCamera.transform.position = savedPosition;
+        cinematicCamera.orthographicSize = savedSize;
+        cinematicCamera = null;
+        if (moveFollowTarget) lastMoveFollowTargetPosition = moveFollowTarget.position;
+        wasManualMoveInProgress = playerMoveController && playerMoveController.IsManualMoveInProgress;
+    }
+
+    private void OnDisable() => EndCinematicControl(true);
 
     private void FocusCameraOnWorldPosition(Vector3 worldPosition, float duration)
     {
@@ -704,6 +756,12 @@ public class BattleCameraController : MonoBehaviour
 
     public void SetOverviewMode(bool enableOverview)
     {
+        if (IsCinematic)
+        {
+            // 交接回合或进入反击时，先还原演出镜头，再让新阶段接管。
+            if (CanToggleOverview() && !IsCounterCameraLocked()) return;
+            EndCinematicControl(true);
+        }
         if (isOverviewMode == enableOverview) return;
         isOverviewMode = enableOverview;
         ClearMoveFollowFocus();

@@ -18,6 +18,22 @@ public class MonsterInfoUI : MonoBehaviour
     [Tooltip("生命值文本，例如 15/20。")]
     [SerializeField] private TextMeshProUGUI hpText;
 
+    /// <summary>血条左沿在信息画布中的位置。侧边图标不继承血条背景的纵向压缩。</summary>
+    public Vector3 HealthBarLeft
+    {
+        get
+        {
+            if (!currentHpBar) return Vector3.zero;
+            var bar = currentHpBar.rectTransform;
+            var frame = bar.parent as RectTransform;
+            if (!frame || frame == transform) frame = bar;
+            Vector3 left = transform.InverseTransformPoint(
+                frame.TransformPoint(new Vector3(frame.rect.xMin, frame.rect.center.y)));
+            left.y = transform.InverseTransformPoint(bar.TransformPoint(bar.rect.center)).y;
+            return left;
+        }
+    }
+
     [Header("意图显示")]
     [Tooltip("意图区域的根节点。")]
     [SerializeField] private GameObject intentRoot;

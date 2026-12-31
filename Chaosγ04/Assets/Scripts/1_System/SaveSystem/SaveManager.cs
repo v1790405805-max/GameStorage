@@ -219,7 +219,7 @@ public static class SaveManager
             return false;
         }
         Reset();
-        Time.timeScale = 1f;
+        if (!BattleTimeController.Instance) Time.timeScale = 1f;
         return LoadingManager.Load(menu);
     }
 

@@ -21,6 +21,7 @@ public class SettingsUIManager : MonoBehaviour
     Options draft;
     int page;
     float previousScale;
+    BattleTimeController pauseClock;
     bool showing;
     GameSettingsManager Manager => GameSettingsManager.Instance;
     VideoSettingsManager Video => Manager.Video;
@@ -140,7 +141,9 @@ public class SettingsUIManager : MonoBehaviour
         if (GameSettingsManager.InputBlocked || Manager == null) return;
         draft=Manager.Current.Copy();
         previousScale=Time.timeScale;
-        Time.timeScale=0;
+        pauseClock=BattleTimeController.Instance;
+        if(pauseClock) pauseClock.Request(this, 0f, 100);
+        else Time.timeScale=0;
         showing=IsOpen=true;
         panel.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(null);
@@ -238,7 +241,9 @@ public class SettingsUIManager : MonoBehaviour
         if(Recording) Record(-1);
         showing=IsOpen=false;
         GameSettingsManager.ConsumeClose();
-        Time.timeScale=previousScale;
+        if(ReferenceEquals(pauseClock,null)) Time.timeScale=previousScale;
+        else if(pauseClock) pauseClock.Release(this);
+        pauseClock=null;
         panel.SetActive(false);
     }
 

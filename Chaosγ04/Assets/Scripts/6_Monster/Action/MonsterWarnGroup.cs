@@ -10,7 +10,6 @@ public sealed class MonsterWarnGroup : MonoBehaviour
     [SerializeField] private List<MonsterWarnAction> members = new List<MonsterWarnAction>();
 
     internal const int DefaultFadeDistance = 10;
-    internal const float DefaultFadeOut = .35f;
     internal const float DefaultFadeDelay = 1f;
 
     [Header("按玩家移动路程渐隐")]
@@ -22,10 +21,10 @@ public sealed class MonsterWarnGroup : MonoBehaviour
     [SerializeField] private AnimationCurve fadeCurve = DefaultFade();
 
     [Header("惊动后警戒范围淡出")]
-    [Tooltip("群组被惊动后，警戒标记保持当前亮度的秒数。等待期间怪物已进入战斗。")]
+    [Tooltip("未播放特写时，惊动后保持警戒标记的秒数。特写期间一直保留至玩家落脚。")]
     [SerializeField, Min(0f)] private float alertFadeDelay = DefaultFadeDelay;
-    [Tooltip("等待结束后，警戒标记从当前亮度淡出所需的秒数。设为 0 时在等待结束后直接消失。")]
-    [SerializeField, Min(0f)] private float alertFadeDuration = DefaultFadeOut;
+    [Tooltip("玩家落脚或等待结束后，警戒标记与感叹号同步淡出的秒数。0 表示直接消失。")]
+    [SerializeField, Min(0f)] private float alertFadeDuration = .40f;
 
     internal static AnimationCurve DefaultFade() => new AnimationCurve(
         new Keyframe(0, 1), new Keyframe(1f / 3, .6f),
@@ -33,6 +32,8 @@ public sealed class MonsterWarnGroup : MonoBehaviour
 
     internal readonly WarningArea Area = new WarningArea();
     public bool IsAlerted { get; private set; }
+    internal IReadOnlyList<MonsterWarnAction> Members => members;
+    internal float FadeDuration => alertFadeDuration;
 
     private void Awake()
     {
@@ -71,6 +72,7 @@ internal sealed class WarningArea
     private float fadeDuration;
     private float elapsed;
     private float opacity = 1f;
+    internal bool IsHeld { get; private set; }
     private CellManager playerCell;
 
     internal void SetPlayerCell(CellManager cell)
@@ -102,6 +104,7 @@ internal sealed class WarningArea
 
     internal void Clear()
     {
+        IsHeld = false;
         fadeDuration = 0f;
         elapsed = 0f;
         opacity = 1f;
@@ -110,9 +113,25 @@ internal sealed class WarningArea
         Dirty = false;
     }
 
+    // 解除成员的范围计算前，先留住最后绘制的格子，其他组仍可更新自己的权重。
+    internal void Hold()
+    {
+        IsHeld = true;
+        ranges.Clear();
+        Dirty = false;
+    }
+
+    internal void SetOpacity(float value)
+    {
+        opacity = value;
+        foreach (var cell in shown)
+            if (markers.TryGetValue(cell, out var marker)) marker.Apply();
+    }
+
     // 冻结触发前的显示权重，避免玩家进入警戒格时重新计算距离导致闪亮。
     internal void BeginFadeOut(float delay, float duration)
     {
+        if (IsHeld) return;
         ranges.Clear();
         Dirty = false;
         if ((delay <= 0f && duration <= 0f) || shown.Count == 0) { Clear(); return; }
@@ -126,14 +145,13 @@ internal sealed class WarningArea
         elapsed += deltaTime;
         if (elapsed < 0f) return;
         if (elapsed >= fadeDuration) { Clear(); return; }
-        opacity = Mathf.SmoothStep(1f, 0f, elapsed / fadeDuration);
-        foreach (var cell in shown)
-            if (markers.TryGetValue(cell, out var marker)) marker.Apply();
+        SetOpacity(Mathf.SmoothStep(1f, 0f, elapsed / fadeDuration));
     }
 
     // 换格事件驱动刷新。初次显示或恢复存档时，玩家可能已经在格内。
     internal void Refresh(int depth, AnimationCurve curve, float fullOpacityBand = 1f)
     {
+        if (IsHeld) return;
         if (elapsed < 0f || fadeDuration > 0f) { AdvanceFade(Time.deltaTime); return; }
         if (!Dirty) return;
         Dirty = false;
