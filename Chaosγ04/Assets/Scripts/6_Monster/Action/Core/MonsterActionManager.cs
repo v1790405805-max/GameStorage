@@ -33,6 +33,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     private MonsterMoveAction moveAction;
     private MonsterLeaveAction leaveAction;
     private MonsterWarnAction warnAction;
+    private bool IsGuarding => warnAction && warnAction.IsRestricting;
     private GridManager gridManager;
     private bool terminateRemainingActions;
     private MonsterActionContext actionContext;
@@ -56,7 +57,9 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
     public MonsterCombatPlan CombatPlan =>
         actionContext != null ? actionContext.CombatPlan : null;
     public IReadOnlyList<MonsterCombatActionBase> PresentationIntentActions =>
-        ResolvePresentationIntentActions();
+        warnAction && warnAction.HidesIntent
+            ? Array.Empty<MonsterCombatActionBase>()
+            : ResolvePresentationIntentActions();
     public bool IsMoving => CurrentStage == MonsterActionStage.Moving;
     public bool IsInCombat => CurrentStage == MonsterActionStage.Combat;
     public bool IsEnemyBehaviourRegistrationDeferred =>
@@ -219,7 +222,7 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             var action = step.action;
             action.BindContext(context);
 
-            if (ShouldSkipForCombatSelection(action, context) ||
+            if (ShouldSkipAction(action, context) ||
                 !action.CanExecute(context))
             {
                 Debug.Log($"[{name}] {action.GetType().Name} 的前置条件不满足，已跳过。");
@@ -326,13 +329,19 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         OnSequenceFinished?.Invoke();
     }
 
-    private bool ShouldSkipForCombatSelection(
+    private bool ShouldSkipAction(
         MonsterActionBase action,
         MonsterActionContext context)
     {
         if (action == null)
         {
             return true;
+        }
+
+        // 未惊动时只做警戒检测和有效巡逻，不推进技能循环或执行其他自主动作。
+        if (IsGuarding && action != warnAction)
+        {
+            return action is not MonsterMoveAction || !context.IsPatrolling || !context.PatrolDestination;
         }
 
         if (action.ExclusionGroup != MonsterActionExclusionGroup.None &&
@@ -665,6 +674,8 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
         }
 
         if (warnAction == null)
+            warnAction = GetComponent<MonsterWarnAction>();
+        if (warnAction == null)
         {
             return;
         }
@@ -678,14 +689,8 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             }
         }
 
-        int insertIndex = 0;
-        int leaveIndex = GetActionIndex(leaveAction);
-        if (leaveIndex >= 0)
-        {
-            insertIndex = leaveIndex + 1;
-        }
-
-        actionSequence.Insert(insertIndex, new MonsterActionStep
+        // 先检查警戒，再决定是否允许远离、规划等自主动作。
+        actionSequence.Insert(0, new MonsterActionStep
         {
             action = warnAction
         });
@@ -980,19 +985,16 @@ public class MonsterActionManager : MonoBehaviour, ITurnStateListener
             for (int i = 0; i < actionSequence.Count; i++)
             {
                 MonsterActionStep step = actionSequence[i];
-                if (step == null ||
-                    step.action is not IMonsterIntentProvider provider ||
-                    provider.IntentActions == null)
+                if (step?.action is not IMonsterIntentProvider provider)
                 {
                     continue;
                 }
 
-                for (int actionIndex = 0;
-                     actionIndex < provider.IntentActions.Count;
-                     actionIndex++)
+                var intents = provider.IntentActions;
+                if (intents == null) continue;
+                for (int actionIndex = 0; actionIndex < intents.Count; actionIndex++)
                 {
-                    MonsterCombatActionBase action =
-                        provider.IntentActions[actionIndex];
+                    MonsterCombatActionBase action = intents[actionIndex];
                     if (action != null && added.Add(action))
                     {
                         results.Add(action);

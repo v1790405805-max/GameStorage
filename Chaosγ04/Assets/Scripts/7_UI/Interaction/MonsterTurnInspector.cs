@@ -125,6 +125,7 @@ public class MonsterTurnInspector : MonoBehaviour
 
     private void HandleActionStarted(MonsterActionBase action)
     {
+        // 警戒检测也要聚焦。后续巡逻或攻击仍跟随同一目标，不重复切镜。
         if (action == null || IsCounterCameraLocked())
         {
             return;

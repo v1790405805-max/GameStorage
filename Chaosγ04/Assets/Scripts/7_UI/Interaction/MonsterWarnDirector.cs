@@ -187,6 +187,14 @@ public sealed class MonsterWarnDirector : MonoBehaviour
                                         : Mathf.Lerp(iconPopScale, 1f, (t - .6f) / .4f);
                     icon.transform.localScale = Vector3.one * pop;
                 }
+                // 先让感叹号弹出，随后在本次停留结束前淡入行动意图。与镜头共用暂停时钟。
+                float revealStart = iconAppearDuration * .5f;
+                if (elapsed >= revealStart)
+                {
+                    current.RevealIntent();
+                    float t = elapsed >= HoldTime ? 1f : Mathf.InverseLerp(revealStart, HoldTime, elapsed);
+                    if (info) info.SetIntentReveal(Mathf.SmoothStep(0f, 1f, t));
+                }
                 if (elapsed >= HoldTime) NextShot();
                 break;
             case Phase.Return:
@@ -229,6 +237,7 @@ public sealed class MonsterWarnDirector : MonoBehaviour
 
     private void NextShot()
     {
+        if (info) info.SetIntentReveal(1f);
         pending.RemoveAll(member => !member || !member.IsAlive);
         bool initial = phase == Phase.Entry;
         elapsed = 0;
@@ -271,6 +280,10 @@ public sealed class MonsterWarnDirector : MonoBehaviour
         phase = Phase.Idle;
         if (clock) clock.Release(this);
         if (battleCamera) battleCamera.EndCinematicControl(cancelled);
+        // 演出可中断，已进入战斗的成员不能一直等一个不会再播放的特写。
+        if (current) current.RevealIntent();
+        if (info) info.SetIntentReveal(1f);
+        foreach (var member in pending) if (member) member.RevealIntent();
         foreach (var area in areas) if (area.IsHeld) area.Clear();
         foreach (var badge in icons) if (badge) Destroy(badge.gameObject);
         icons.Clear();

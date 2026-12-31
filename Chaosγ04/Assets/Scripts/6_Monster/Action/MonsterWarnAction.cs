@@ -46,6 +46,10 @@ public sealed class MonsterWarnAction : MonsterActionBase
     private MonsterHateSystem hateSystem;
     private CellManager activePatrolDestination;
     private bool hasDetectedHostile;
+    // 群组同时解除战斗限制，每名成员的意图等到自己的特写才公开。
+    private bool waitingForCloseUp;
+    internal bool HidesIntent => IsRestricting || waitingForCloseUp;
+    internal event System.Action IntentVisibilityChanged;
     internal MonsterWarnGroup Group { get; set; }
     internal GridManager Grid => gridManager;
     internal GameObject Icon => warningIconPrefab;
@@ -86,8 +90,16 @@ public sealed class MonsterWarnAction : MonsterActionBase
     {
         CellManager.PlayerEntered -= PlayerEntered;
         CellManager.MonsterEntered -= MonsterEntered;
+        RevealIntent();
         ClearWarningRange();
         solo?.Clear();
+    }
+
+    internal void RevealIntent()
+    {
+        if (!waitingForCloseUp) return;
+        waitingForCloseUp = false;
+        IntentVisibilityChanged?.Invoke();
     }
 
     private void ClearWarningRange()
@@ -100,6 +112,8 @@ public sealed class MonsterWarnAction : MonsterActionBase
 
     internal void SetAlerted(bool value)
     {
+        // 未接管镜头或读档恢复时没有待播放的特写，立即按当前状态刷新。
+        waitingForCloseUp = value && IsRestricting && IsAlive && Area.IsHeld;
         hasDetectedHostile = value;
         activePatrolDestination = null;
         ClearWarningRange();
@@ -108,6 +122,7 @@ public sealed class MonsterWarnAction : MonsterActionBase
             Context.IsPatrolling = false;
             Context.PatrolDestination = null;
         }
+        IntentVisibilityChanged?.Invoke();
     }
 
     internal void RestoreWarning(bool alerted)

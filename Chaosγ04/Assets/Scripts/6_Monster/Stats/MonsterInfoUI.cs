@@ -90,6 +90,9 @@ public class MonsterInfoUI : MonoBehaviour
     [SerializeField] private bool billboardToCamera = true;
 
     private MonsterStats monsterStats;
+    private MonsterWarnAction warning;
+    private CanvasGroup intentFade;
+    private float intentBaseAlpha;
     private TurnManager subscribedTurnManager;
     private readonly List<IntentItemView> intentItems =
         new List<IntentItemView>();
@@ -107,11 +110,15 @@ public class MonsterInfoUI : MonoBehaviour
 
     private void OnEnable()
     {
+        warning = GetComponentInParent<MonsterWarnAction>();
+        if (warning) warning.IntentVisibilityChanged += RefreshIntentForCurrentTurn;
         BindTurnManager();
+        RefreshIntentForCurrentTurn();
     }
 
     private void OnDisable()
     {
+        if (warning) warning.IntentVisibilityChanged -= RefreshIntentForCurrentTurn;
         UnbindTurnManager();
     }
 
@@ -169,6 +176,19 @@ public class MonsterInfoUI : MonoBehaviour
         }
     }
 
+    // 只淡入意图区域，血条、伤害预览和左侧警报不受影响。
+    internal void SetIntentReveal(float progress)
+    {
+        if (!intentRoot || !intentRoot.activeSelf) return;
+        if (!intentFade)
+        {
+            if (!intentRoot.TryGetComponent(out intentFade))
+                intentFade = intentRoot.AddComponent<CanvasGroup>();
+            intentBaseAlpha = intentFade.alpha;
+        }
+        intentFade.alpha = intentBaseAlpha * Mathf.Clamp01(progress);
+    }
+
     private void ResolveActionManager()
     {
         if (actionManager == null)
@@ -188,7 +208,6 @@ public class MonsterInfoUI : MonoBehaviour
         if (subscribedTurnManager != null)
         {
             subscribedTurnManager.TurnStateChanged += HandleTurnStateChanged;
-            RefreshIntentForCurrentTurn();
         }
     }
 
@@ -216,8 +235,9 @@ public class MonsterInfoUI : MonoBehaviour
 
     private void RefreshIntentForCurrentTurn()
     {
-        if (TurnManager.Instance != null &&
-            TurnManager.Instance.IsEnemyTurn)
+        if (intentFade) intentFade.alpha = intentBaseAlpha;
+        if ((warning && warning.HidesIntent) || (monsterStats && monsterStats.IsDead) ||
+            (TurnManager.Instance != null && TurnManager.Instance.IsEnemyTurn))
         {
             HideIntent();
             return;

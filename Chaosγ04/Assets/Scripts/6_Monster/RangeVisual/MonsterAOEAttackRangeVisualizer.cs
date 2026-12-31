@@ -85,7 +85,7 @@ public sealed class MonsterAOEAttackRangeVisualizer : MonoBehaviour
     {
         var turn = TurnManager.Instance;
         if (!turn || !manager || !manager.isActiveAndEnabled || !identity ||
-            (stats && stats.IsDead) || (warning && warning.IsRestricting))
+            (stats && stats.IsDead) || (warning && warning.HidesIntent))
         {
             HideOverlay();
             return;
