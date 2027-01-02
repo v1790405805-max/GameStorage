@@ -9,6 +9,8 @@ Shader "Chaos/Environment/PBR"
         [HideInInspector] _DstBlend("Destination Blend", Float) = 0
         [HideInInspector] _ZWrite("Depth Write", Float) = 1
 
+        [ToggleUI] _HoloTape("Holographic tape", Float) = 0
+        _ScrollSpeed("Scroll Speed (cycles/sec)", Float) = 0
         [MainTexture] _BaseMap("基础颜色贴图", 2D) = "white" {}
         [MainColor] _BaseColor("基础颜色", Color) = (1,1,1,1)
         [Normal][NoScaleOffset] _BumpMap("法线贴图", 2D) = "bump" {}

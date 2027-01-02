@@ -65,6 +65,7 @@ public class BattleQuestManager : MonoBehaviour
 
     private CanvasGroup panelCanvasGroup;
     private int currentStageIndex = 0;
+    public int CurrentQuestStage => currentStageIndex + 1;
     private bool isTransitioningStage = false;
     private bool tutorialCounterCardPlayed = false;
 

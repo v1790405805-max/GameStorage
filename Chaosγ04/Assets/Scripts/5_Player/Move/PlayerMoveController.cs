@@ -674,6 +674,7 @@ public class PlayerMoveController : MonoBehaviour, ITurnStateListener
             CurrentActionPoint,
             visualManager.GridManager,
             useAbilityTraversal: true);
+        reachableGridSet.RemoveWhere(QuestDroneGate.Restricted);
 
         if (GridHoverController.Instance != null)
             GridHoverController.Instance.SetContext(

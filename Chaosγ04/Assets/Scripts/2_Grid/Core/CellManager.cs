@@ -48,7 +48,8 @@ public class CellManager : MonoBehaviour
     public bool IsWater => accessState == CellAccessState.Water;
     public bool IsWall => accessState == CellAccessState.Wall;
     public bool IsHardLocked => accessState == CellAccessState.HardLocked;
-    public bool BlocksPlayer => accessState != CellAccessState.Normal;
+    public bool QuestGateBlocked { get; set; }
+    public bool BlocksPlayer => QuestGateBlocked || accessState != CellAccessState.Normal;
     public bool SuppressesHoverHighlight =>
         accessState == CellAccessState.Wall ||
         accessState == CellAccessState.HardLocked;

@@ -9,6 +9,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
+float _ScrollSpeed, _HoloTape;
 float4 _BaseMap_ST, _BaseMap_TexelSize;
 half4 _BaseColor, _EmissionColor;
 #ifndef CHAOS_FADE
@@ -29,6 +30,7 @@ TEXTURE2D(_RoughnessMap); SAMPLER(sampler_RoughnessMap);
 void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
 {
     s = (SurfaceData)0;
+    uv.x += frac(_Time.y * _ScrollSpeed);
     half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv);
     s.albedo = baseSample.rgb * _BaseColor.rgb;
 #if defined(_ALPHATEST_ON)
@@ -45,7 +47,7 @@ void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
     s.occlusion = lerp(1, SAMPLE_TEXTURE2D(_OcclusionMap,sampler_OcclusionMap,uv).g, _OcclusionStrength);
     s.emission = SAMPLE_TEXTURE2D(_EmissionMap,sampler_EmissionMap,uv).rgb * _EmissionColor.rgb;
 #if defined(_SURFACE_TYPE_TRANSPARENT)
-    s.alpha = saturate(baseSample.a * _BaseColor.a);
+    s.alpha = saturate(baseSample.a * _BaseColor.a) * lerp(1.0h, 0.13h + 0.87h * baseSample.r, _HoloTape);
 #else
     s.alpha = 1;
 #endif

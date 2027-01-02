@@ -115,6 +115,7 @@ public class GridHoverController : MonoBehaviour
     private Vector2Int currentHoverGrid = new Vector2Int(-1, -1);
     /// <summary>射线实际命中的格子（跨层精确：命中哪个 collider 就是哪个格子）。</summary>
     private CellManager currentHoverCell;
+    private int gateRevision;
 
     // ===================================================================
     // Unity 生命周期
@@ -292,7 +293,8 @@ public class GridHoverController : MonoBehaviour
         Vector2Int newHover = isValid ? new Vector2Int(hoverX, hoverZ) : new Vector2Int(-1, -1);
 
         // 坐标或实际命中格子都没变化则不处理（同一列跨层切换时 hitCell 不同，会触发更新）
-        if (newHover == currentHoverGrid && hitCell == currentHoverCell) return;
+        if (newHover == currentHoverGrid && hitCell == currentHoverCell && gateRevision == QuestDroneGate.Revision) return;
+        gateRevision = QuestDroneGate.Revision;
 
         // 卡牌使用大类：AnyCell、EdgeOnly、Aoe、AQuarterCircle、HalfRange 统一走此分支。
         if (hasContext && interactionMode == GridHoverInteractionMode.CardTargeting)
@@ -347,6 +349,12 @@ public class GridHoverController : MonoBehaviour
         CellManager cell = ResolveHoverCell(grid);
         if (cell == null) return;
         if (cell.SuppressesHoverHighlight || hoverLockedCells.Contains(cell)) return;
+        if (interactionMode == GridHoverInteractionMode.Normal && QuestDroneGate.Restricted(cell))
+        {
+            cell.SetCellColor(new Color(1f, .025f, .015f, .62f), isRuntime: true, ignoreAccessState: true);
+            cell.SetLineColor(new Color(1f, .04f, .02f, 1f), ignoreAccessState: true);
+            return;
+        }
 
         if (MonsterWarnAction.IsMarked(cell))
         {
@@ -396,6 +404,12 @@ public class GridHoverController : MonoBehaviour
         CellManager cell = ResolveHoverCell(grid);
         if (cell == null) return;
         if (cell.SuppressesHoverHighlight || hoverLockedCells.Contains(cell)) return;
+        if (interactionMode == GridHoverInteractionMode.Normal && QuestDroneGate.Restricted(cell))
+        {
+            cell.SetCellColor(new Color(1f, .025f, .015f, .62f), isRuntime: true, ignoreAccessState: true);
+            cell.SetLineColor(new Color(1f, .04f, .02f, 1f), ignoreAccessState: true);
+            return;
+        }
 
         // 非 Point 模式时，角色所在格不响应悬停；Point 模式下允许响应角色格悬停。
         if (!isPointType && IsCharacterCell(cell)) return;
