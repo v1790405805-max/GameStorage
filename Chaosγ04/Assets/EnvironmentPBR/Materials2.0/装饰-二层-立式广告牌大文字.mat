@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: "\u88C5\u9970-\u4E8C\u5C42-\u7ACB\u5F0F\u5E7F\u544A\u724C\u5927\u6587\u5B57"
+  m_Shader: {fileID: 4800000, guid: 961e610abf4140d8ab2d8ac2bcbefc72, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _SURFACE_TYPE_TRANSPARENT
+  - _WORLD_DETAIL
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses:
+  - SHADOWCASTER
+  - DepthOnly
+  - DepthNormalsOnly
+  - META
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 03927e4df4bdc324b8999c873a55cf85, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: e653417131d3b4f40bef04069e015253, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 2800000, guid: bf6a5eb9aec99d744bb3ec4439cd4d00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 2800000, guid: c0202d1dcedb90143ae1cd008cddc0b8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OcclusionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoughnessMap:
+        m_Texture: {fileID: 2800000, guid: fe5e50b6b54b4164ba6914ae179f90e9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaClip: 0
+    - _BumpScale: 1
+    - _ClearCoatMask: 0
+    - _ClearCoatSmoothness: 0.82
+    - _Cull: 0
+    - _Cutoff: 0.5
+    - _DebugView: 0
+    - _DstBlend: 10
+    - _MetalBase: 0
+    - _MetalGlossOffset: 0
+    - _MetalRoughness: 0.32
+    - _MetalSRGB: 0
+    - _Metallic: 0.88
+    - _NeutralMetal: 0
+    - _OcclusionStrength: 1
+    - _PaintRoughness: 0.28
+    - _PanelSize: 2
+    - _PanelStrength: 0
+    - _Polished: 0
+    - _RoughnessWeight: 0.93
+    - _SideFill: 0
+    - _Smoothness: 0.4
+    - _SrcBlend: 5
+    - _Surface: 1
+    - _WorldDetail: 1
+    - _ZWrite: 0
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
